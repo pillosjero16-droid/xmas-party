@@ -185,6 +185,7 @@
     <button type="button" id="shareNowBtn">Share my location now</button>
     <button type="button" class="secondary" id="stopBtn">Stop sharing my location</button>
     <div class="msg" id="doneMsg" role="status"></div>
+    <button type="button" class="linkbtn" id="editBtn">✏️ Edit my name / division</button><br>
     <button type="button" class="linkbtn" id="anotherBtn">Check in another person on this phone</button>
   </div>
 
@@ -388,6 +389,7 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 function showDone() {
+  $('checkinBtn').textContent = 'Check in';
   if (typeof updateInAppBanner === 'function' && IN_APP) setTimeout(updateInAppBanner, 0);
   const me = store.get('xmas_me');
   $('formCard').classList.add('hidden');
@@ -473,6 +475,23 @@ $('stopBtn').addEventListener('click', async () => {
   m.textContent = res.ok ? 'Location sharing stopped and removed from the map.' : (res.error || 'Could not reach the server.');
   setTimeout(loadPlayerMap, 1000);
   showDone();
+});
+
+// Edit: reopen the form with the current info. Saving updates the same row (same phone id), no duplicate.
+$('editBtn').addEventListener('click', () => {
+  const me = store.get('xmas_me'); if (!me) return;
+  stopWatching();
+  const coach = isCoach(me.division);
+  document.querySelector('input[name=role][value=' + (coach ? 'coach' : 'player') + ']').checked = true; syncRole();
+  document.querySelectorAll('input[name=division], input[name=coach]').forEach(r => {
+    r.checked = (r.name === 'division' && r.value === me.division) || (r.name === 'coach' && coach && r.value === me.name);
+  });
+  $('name').value = coach ? '' : me.name;
+  $('shareLoc').checked = true;
+  showForm();
+  $('checkinBtn').textContent = 'Save changes';
+  $('formMsg').className = 'msg'; $('formMsg').textContent = 'Change your details, then tap Save changes.';
+  window.scrollTo(0, 0);
 });
 
 $('anotherBtn').addEventListener('click', () => {
