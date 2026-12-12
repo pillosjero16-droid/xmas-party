@@ -129,6 +129,43 @@
     .stats { grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .stat .n { font-size: 22px; }
   }
+  /* ---------- Raffle ---------- */
+  #raffleModal { align-items: flex-start; overflow-y: auto; }
+  .raffle { position: relative; width: 100%; max-width: 960px; margin: auto; background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 20px; box-shadow: 0 0 60px rgba(0,69,121,.6); }
+  .rf-head { display: flex; align-items: center; }
+  .rf-head img { width: 56px; height: 56px; margin-right: 12px; flex: none; }
+  .rf-head h2 { margin: 0; font-size: 22px; }
+  .rf-head p { margin: 2px 0 0; color: var(--cyan); font-size: 14px; }
+  .rf-head .sp { flex: 1; }
+  .rf-head button { margin-left: 8px; }
+  .rf-opts { display: grid; grid-template-columns: 2fr 1fr auto auto; grid-gap: 10px; align-items: center; margin-top: 16px; }
+  .rf-opts label { margin: 0; display: flex; align-items: center; font-weight: 500; white-space: nowrap; }
+  .rf-opts label input { margin-right: 6px; accent-color: var(--cyan); width: 18px; height: 18px; }
+  select { width: 100%; font: inherit; font-size: 16px; padding: 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #020e18; color: var(--ink); }
+  .rf-stage { margin: 18px 0 10px; min-height: 210px; border-radius: 14px; border: 2px solid var(--line);
+    background: radial-gradient(circle at 50% 30%, #0a3558 0, #020e18 70%); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 20px; }
+  .rf-stage.win { border-color: #f2b84b; box-shadow: 0 0 40px rgba(242,184,75,.45) inset; }
+  .rf-label { color: var(--muted); font-size: 14px; letter-spacing: 2px; text-transform: uppercase; min-height: 18px; }
+  .rf-name { font-size: 54px; font-weight: 900; line-height: 1.1; margin: 8px 0; word-break: break-word; }
+  .rf-stage.win .rf-name { color: #ffd23f; text-shadow: 0 0 20px rgba(255,210,63,.5); }
+  .rf-prize { font-size: 20px; color: var(--cyan); font-weight: 700; min-height: 24px; }
+  .rf-pool { text-align: center; color: var(--muted); font-size: 14px; }
+  .rf-actions { display: grid; grid-template-columns: 1fr; grid-gap: 10px; margin: 12px 0 18px; }
+  .rf-actions.two { grid-template-columns: 2fr 1fr; }
+  #rfDraw { font-size: 22px; padding: 16px; margin: 0; background: #f2b84b; color: #1a1200; }
+  #rfDraw:hover { background: #ffc95e; }
+  #rfAbsent { margin: 0; }
+  .rf-sub { margin: 0 0 8px; font-size: 16px; }
+  .rf-win .st { font-size: 12px; font-weight: 700; margin-left: 8px; flex: none; }
+  .rf-win .num { width: 28px; color: var(--muted); font-weight: 700; flex: none; }
+  #confetti { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3000; }
+  @media (max-width: 700px) {
+    .rf-opts { grid-template-columns: 1fr 1fr; }
+    .rf-opts input[type=text] { grid-column: 1 / -1; }
+    .rf-name { font-size: 36px; }
+  }
   @media (max-width: 360px) {
     header h1 { font-size: 20px; }
     .divs span { font-size: 14px; }
@@ -237,6 +274,7 @@
         <label><input type="checkbox" id="showNames" checked> Names on map</label>
         <button type="button" class="small secondary" id="fitBtn">Show everyone</button>
         <button type="button" class="small secondary" id="refreshBtn">Refresh</button>
+        <button type="button" class="small" id="raffleBtn" style="background:#f2b84b;color:#1a1200">🎁 Raffle</button>
         <button type="button" class="small" id="qrBtn">Show QR code</button>
         <button type="button" class="small secondary" id="csvBtn">Download list</button>
       </div>
@@ -250,6 +288,40 @@
     </div>
   </div>
 </main>
+
+<div class="modal hidden" id="raffleModal">
+  <div class="raffle" id="raffleBox">
+    <div class="rf-head">
+      <img alt="" id="rfLogo">
+      <div><h2>JAEBO Party 2026 Raffle 🎁</h2><p>Christmas Party at Nativity Farm</p></div>
+      <span class="sp"></span>
+      <button type="button" class="small secondary" id="rfFull">⛶ Full screen</button>
+      <button type="button" class="small secondary" id="rfClose">✕ Close</button>
+    </div>
+    <div class="rf-opts">
+      <input type="text" id="rfPrize" maxlength="60" placeholder="Prize (e.g. Jersey, Basketball, ₱500)">
+      <select id="rfDiv"><option value="">All divisions</option></select>
+      <label><input type="checkbox" id="rfCoaches"> Include coaches</label>
+      <label><input type="checkbox" id="rfSound" checked> Sound</label>
+    </div>
+    <div class="rf-stage" id="rfStage">
+      <div class="rf-label" id="rfLabel">Ready to draw</div>
+      <div class="rf-name" id="rfName">🎁</div>
+      <div><span class="badge hidden" id="rfBadge" style="font-size:16px;padding:4px 12px"></span></div>
+      <div class="rf-prize" id="rfPrizeShow"></div>
+    </div>
+    <div class="rf-pool" id="rfPool">Eligible: 0</div>
+    <div class="rf-actions" id="rfActions">
+      <button type="button" id="rfDraw">🎲 Draw a winner</button>
+      <button type="button" class="secondary hidden" id="rfAbsent">❌ Not here, draw again</button>
+    </div>
+    <h3 class="rf-sub">🏆 Winners <span id="rfCount" style="color:var(--muted);font-weight:500"></span></h3>
+    <div class="list" id="rfWinners" style="max-height:300px"><div class="empty">No winners yet.</div></div>
+    <p class="maphint" id="rfSaveNote"></p>
+    <button type="button" class="linkbtn" id="rfReset">Reset raffle (clear all winners)</button>
+  </div>
+</div>
+<canvas id="confetti" class="hidden"></canvas>
 
 <div class="modal hidden" id="qrModal">
   <div class="card">
@@ -660,6 +732,7 @@ async function loadPeople() {
     if (!j.ok) return j;
     people = j.people || [];
     render();
+    if (!$('raffleModal').classList.contains('hidden') && typeof rfUpdatePool === 'function') rfUpdatePool();
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' · refreshes every 20 s';
     return j;
   } catch (e) {
@@ -824,6 +897,178 @@ function showQr() {
   $('qrUrl').textContent = url;
   $('qrModal').classList.remove('hidden');
 }
+
+/* ======================= RAFFLE ======================= */
+let rfWinners = [], rfCurrent = null, rfBusy = false, rfAudio = null;
+const RF_LOCAL = 'xmas_raffle';
+(function setupRaffleOptions() {
+  Object.keys(DIVISIONS).forEach(d => { const o = document.createElement('option'); o.value = d; o.textContent = d + ' only'; $('rfDiv').appendChild(o); });
+  $('rfLogo').src = $('logoImg').src;
+  if (!document.documentElement.requestFullscreen) $('rfFull').classList.add('hidden');
+})();
+function rfRandom(n) {                       // fair random number 0..n-1
+  try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; } catch (e) { return Math.floor(Math.random() * n); }
+}
+function rfTaken(p) { return rfWinners.some(w => (w.personId && w.personId === p.id) || (!w.personId && w.name === p.name)); }
+function rfPool() {
+  const d = $('rfDiv').value, coaches = $('rfCoaches').checked;
+  return people.filter(p => {
+    if (isCoach(p.division)) return coaches && !d;
+    if (d && p.division !== d) return false;
+    return !rfTaken(p);
+  }).filter(p => !rfTaken(p));
+}
+function rfUpdatePool() {
+  const n = rfPool().length;
+  $('rfPool').textContent = 'Eligible: ' + n + (n === 1 ? ' person' : ' people') + ' · winners and "not here" names are not drawn again';
+  $('rfDraw').disabled = rfBusy || n === 0;
+  if (!rfBusy && n === 0) $('rfDraw').textContent = 'No one left to draw'; else if (!rfBusy) $('rfDraw').textContent = '🎲 Draw a winner';
+}
+function rfSaveLocal() { store.set(RF_LOCAL, rfWinners.map(w => { const c = Object.assign({}, w); delete c.saving; return c; })); }
+function rfRenderWinners() {
+  const box = $('rfWinners'); box.textContent = '';
+  const won = rfWinners.filter(w => w.status !== 'Absent').length;
+  $('rfCount').textContent = '(' + won + ')';
+  if (!rfWinners.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No winners yet.'; box.appendChild(e); return; }
+  let num = 0;
+  const numbered = rfWinners.map(w => ({ w: w, n: w.status === 'Absent' ? '' : String(++num) }));
+  numbered.slice().reverse().forEach(({ w, n }) => {
+    const row = document.createElement('div'); row.className = 'row rf-win'; row.style.cursor = 'default';
+    if (w.status === 'Absent') row.style.opacity = '.5';
+    const nn = document.createElement('span'); nn.className = 'num'; nn.textContent = n ? '#' + n : '';
+    const who = document.createElement('div'); who.className = 'who';
+    const nm = document.createElement('div'); nm.className = 'nm';
+    if (w.division) { const bd = document.createElement('span'); bd.className = 'badge'; bd.style.background = divColor(w.division); bd.style.color = divText(w.division);
+      if (isBlack(w.division)) bd.style.boxShadow = 'inset 0 0 0 1px #fff'; bd.textContent = divLabel(w.division); nm.appendChild(bd); }
+    nm.appendChild(document.createTextNode(w.name));
+    const sub = document.createElement('div'); sub.className = 'sub';
+    sub.textContent = (w.prize ? '🎁 ' + w.prize + ' · ' : '') + (w.time ? clock(w.time) : '');
+    who.append(nm, sub);
+    const st = document.createElement('span'); st.className = 'st';
+    st.textContent = w.status === 'Absent' ? '❌ Not here' : '✅ Winner';
+    st.style.color = w.status === 'Absent' ? 'var(--danger)' : '#6ee26b';
+    row.append(nn, who, st); box.appendChild(row);
+  });
+}
+async function rfLoad() {
+  const local = store.get(RF_LOCAL) || [];
+  try {
+    const r = await fetch(API_URL + '?action=raffle&pin=' + encodeURIComponent(pinValue) + '&t=' + Date.now());
+    const j = await r.json();
+    if (j.ok) {
+      const server = j.winners || [];
+      const ids = {}; server.forEach(w => { ids[w.drawId] = true; });
+      const unsaved = local.filter(w => w.drawId && !ids[w.drawId]);   // drawn while offline
+      rfWinners = server.concat(unsaved);
+      unsaved.forEach(w => rfSend({ op: 'add', drawId: w.drawId, name: w.name, division: w.division, prize: w.prize, status: w.status, personId: w.personId }));
+      $('rfSaveNote').textContent = 'Winners are saved in the "Raffle" tab of your Google Sheet.';
+    } else { rfWinners = local; $('rfSaveNote').textContent = '⚠️ Winners are saved on this device only (update Code.gs to save them to the Sheet).'; }
+  } catch (e) { rfWinners = local; $('rfSaveNote').textContent = '⚠️ No connection: winners are saved on this device for now.'; }
+  rfSaveLocal(); rfRenderWinners(); rfUpdatePool();
+}
+async function rfSend(payload) {
+  try {
+    const res = await apiPost(Object.assign({ action: 'raffle', pin: pinValue }, payload));
+    if (res.ok && res.winners) { $('rfSaveNote').textContent = 'Winners are saved in the "Raffle" tab of your Google Sheet.'; return true; }
+    $('rfSaveNote').textContent = '⚠️ Could not save to the Sheet (' + (res.error || 'error') + '). Saved on this device.';
+  } catch (e) { $('rfSaveNote').textContent = '⚠️ Could not save to the Sheet. Saved on this device.'; }
+  return false;
+}
+// ---- sound (tiny beeps, no files needed) ----
+function rfBeep(freq, dur, vol) {
+  if (!$('rfSound').checked) return;
+  try {
+    rfAudio = rfAudio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = rfAudio.createOscillator(), g = rfAudio.createGain();
+    o.type = 'triangle'; o.frequency.value = freq; g.gain.value = vol || 0.08;
+    o.connect(g); g.connect(rfAudio.destination);
+    const t = rfAudio.currentTime; g.gain.setValueAtTime(vol || 0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+function rfFanfare() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => rfBeep(f, 0.35, 0.12), i * 140)); }
+// ---- confetti ----
+function rfConfetti() {
+  const c = $('confetti'); c.classList.remove('hidden');
+  const ctx = c.getContext('2d'); const W = c.width = window.innerWidth, H = c.height = window.innerHeight;
+  const colors = ['#5eedf1', '#ffd23f', '#ff5c8a', '#b98cff', '#6ee26b', '#ffffff', '#f2b84b'];
+  const bits = []; for (let i = 0; i < 180; i++) bits.push({ x: W / 2 + (Math.random() - .5) * W * .4, y: H * .35, vx: (Math.random() - .5) * 14,
+    vy: -Math.random() * 14 - 4, s: 5 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - .5) * .3, c: colors[i % colors.length] });
+  const start = performance.now();
+  (function frame(now) {
+    ctx.clearRect(0, 0, W, H);
+    bits.forEach(b => { b.vy += 0.35; b.vx *= 0.99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = b.c; ctx.fillRect(-b.s / 2, -b.s / 4, b.s, b.s / 2); ctx.restore(); });
+    if (now - start < 4000) requestAnimationFrame(frame); else { ctx.clearRect(0, 0, W, H); c.classList.add('hidden'); }
+  })(start);
+}
+// ---- the draw ----
+async function rfDraw() {
+  if (rfBusy) return;
+  const pool = rfPool();
+  if (!pool.length) { rfUpdatePool(); return; }
+  rfBusy = true; rfUpdatePool();
+  $('rfAbsent').classList.add('hidden'); $('rfActions').classList.remove('two');
+  $('rfStage').classList.remove('win'); $('rfBadge').classList.add('hidden');
+  const prize = $('rfPrize').value.trim();
+  $('rfLabel').textContent = 'Drawing…'; $('rfPrizeShow').textContent = prize ? '🎁 ' + prize : '';
+  const winner = pool[rfRandom(pool.length)];
+  // spin: fast at first, then slower and slower (about 5 seconds)
+  let delay = 45; const ticks = [];
+  while (delay < 420) { ticks.push(delay); delay *= 1.085; }
+  for (let i = 0; i < ticks.length; i++) {
+    const show = (i === ticks.length - 1) ? winner : pool[rfRandom(pool.length)];
+    $('rfName').textContent = show.name;
+    rfBeep(380 + (i % 2) * 80, 0.05, 0.05);
+    await new Promise(r => setTimeout(r, ticks[i]));
+  }
+  $('rfName').textContent = winner.name;
+  $('rfLabel').textContent = '🎉 Winner! 🎉';
+  $('rfStage').classList.add('win');
+  if (winner.division) {
+    const bd = $('rfBadge'); bd.classList.remove('hidden'); bd.textContent = divLabel(winner.division);
+    bd.style.background = divColor(winner.division); bd.style.color = divText(winner.division);
+    bd.style.boxShadow = isBlack(winner.division) ? 'inset 0 0 0 1px #fff' : 'none';
+  }
+  rfFanfare(); rfConfetti();
+  rfCurrent = { drawId: 'r' + Date.now().toString(36) + rfRandom(1e6).toString(36), name: winner.name, division: winner.division || '',
+    prize: prize, status: 'Won', personId: winner.id || '', time: Date.now() };
+  rfWinners.push(rfCurrent); rfSaveLocal(); rfRenderWinners();
+  $('rfAbsent').classList.remove('hidden'); $('rfActions').classList.add('two');
+  rfBusy = false; rfUpdatePool();
+  rfCurrent.saving = rfSend({ op: 'add', drawId: rfCurrent.drawId, name: rfCurrent.name, division: rfCurrent.division, prize: rfCurrent.prize, status: 'Won', personId: rfCurrent.personId });
+}
+$('raffleBtn').addEventListener('click', () => {
+  $('raffleModal').classList.remove('hidden');
+  rfLoad();
+});
+$('rfClose').addEventListener('click', () => {
+  if (rfBusy) return;
+  $('raffleModal').classList.add('hidden');
+  if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+});
+$('rfFull').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen(); else $('raffleModal').requestFullscreen().catch(() => {});
+});
+$('rfDraw').addEventListener('click', rfDraw);
+$('rfAbsent').addEventListener('click', async () => {
+  if (!rfCurrent || rfBusy) return;
+  const cur = rfCurrent; cur.status = 'Absent'; rfCurrent = null;
+  rfSaveLocal(); rfRenderWinners();
+  const saving = cur.saving; delete cur.saving;
+  Promise.resolve(saving).then(() => rfSend({ op: 'status', drawId: cur.drawId, status: 'Absent' }));
+  rfDraw();
+});
+['rfDiv', 'rfCoaches'].forEach(id => $(id).addEventListener('change', rfUpdatePool));
+$('rfReset').addEventListener('click', async () => {
+  if (rfBusy) return;
+  if (!confirm('Clear ALL raffle winners?\n\nEveryone becomes eligible again. This also clears the "Raffle" tab in your Google Sheet.')) return;
+  rfWinners = []; rfCurrent = null; rfSaveLocal(); rfRenderWinners();
+  $('rfStage').classList.remove('win'); $('rfName').textContent = '🎁'; $('rfLabel').textContent = 'Ready to draw';
+  $('rfBadge').classList.add('hidden'); $('rfPrizeShow').textContent = ''; $('rfAbsent').classList.add('hidden'); $('rfActions').classList.remove('two');
+  rfUpdatePool();
+  await rfSend({ op: 'reset' });
+});
 
 let refreshTimer = null;
 $('pinForm').addEventListener('submit', async (e) => {
