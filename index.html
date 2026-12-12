@@ -102,6 +102,9 @@
   .dot.stale { opacity: .4; }
   .dot.noloc { background: transparent !important; border: 2px solid #3a5566; }
   .row .who { flex: 1; min-width: 0; }
+  .rm { width: auto; margin: 0 0 0 8px; padding: 6px 10px; font-size: 13px; background: transparent; color: var(--danger);
+    border: 1px solid #5a2a33; border-radius: 8px; flex: none; }
+  .rm:hover { background: #3a1820; }
   .row .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .sub { font-size: 12px; color: var(--muted); }
   .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 14px; }
@@ -160,8 +163,11 @@
         <label style="--c:#ffffff;--t:#004579"><input type="radio" name="role" value="coach"><span>📋 Coach</span></label>
       </div>
       <div id="playerFields">
-        <label for="name">Your name</label>
-        <input type="text" id="name" name="name" maxlength="60" placeholder="e.g. Juan Dela Cruz" autocomplete="name">
+        <label for="fname">First name</label>
+        <input type="text" id="fname" maxlength="30" placeholder="e.g. Juan" autocomplete="given-name" autocapitalize="words" spellcheck="false">
+        <label for="lname">Last name</label>
+        <input type="text" id="lname" maxlength="30" placeholder="e.g. Dela Cruz" autocomplete="family-name" autocapitalize="words" spellcheck="false">
+        <p class="note" style="margin-left:0">Use your real name. Nicknames and joke names will be removed by the organizers.</p>
         <label>Your division</label>
         <div class="divs" role="radiogroup" aria-label="Division" id="divs"></div>
       </div>
@@ -276,6 +282,40 @@ const divColor = (d) => isCoach(d) ? '#ffffff' : (DIVISIONS[d] || NO_DIV);
 const isBlack = (d) => divColor(d) === '#000000';
 const divText = (d) => isBlack(d) ? '#ffffff' : isCoach(d) ? '#004579' : '#00121f';
 const divLabel = (d) => isCoach(d) ? '★ COACH' : d;
+
+// ---- Name check (same rules on the phone and on the server) ----
+const NAME_BLOCK = ('test testing tester asdf asd qwe qwerty zxc lol lmao haha hahaha hehe hihi xd idk none null undefined ' +
+  'unknown anonymous anon admin user player guest sample name firstname lastname surname fname lname me myself ' +
+  'pogi gwapo ganda maganda pangit crush baby babe bebe love bobo tanga gago ulol inutil kupal tarantado leche lintik ' +
+  'puta putang tangina tanginamo pakyu pakshet bwisit buwisit tite titi pekpek puke kantot jakol libog bayag ' +
+  'mr mrs ms sir madam maam dr boss idol lodi bossing master ' +
+  'fuck fucker shit bitch dick cock pussy asshole bastard ' +
+  'batman superman spiderman ironman hulk thor goku naruto luffy pikachu mickey shrek santa').split(' ');
+const NAME_BAD_PARTS = ['fuck', 'shit', 'tangina', 'putang', 'bitch', 'kantot', 'jakol'];
+function niceCase_(s) {
+  return s.split(' ').map(w => (w === w.toLowerCase() || w === w.toUpperCase())
+    ? w.split('-').map(x => x.charAt(0).toUpperCase() + x.slice(1).toLowerCase()).join('-')
+    : w).join(' ');
+}
+// Returns { ok, value } or { ok: false, error }
+function checkNamePart_(raw, label) {
+  const s = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim();
+  if (!s) return { ok: false, error: 'Please enter your ' + label + '.' };
+  if (s.length > 30) return { ok: false, error: 'Your ' + label + ' is too long.' };
+  if (!/^[A-Za-zÀ-ÖØ-öø-ÿ]+(?:(?:\. ?|[ '\-])[A-Za-zÀ-ÖØ-öø-ÿ]+)*\.?$/.test(s))
+    return { ok: false, error: 'Your ' + label + ' can only have letters (no numbers, emoji or symbols).' };
+  const letters = s.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, '');
+  if (letters.length < 2) return { ok: false, error: 'Please type your full ' + label + ', not just an initial.' };
+  if (/(.)\1\1/i.test(letters)) return { ok: false, error: 'Please type your real ' + label + '.' };
+  const words = s.toLowerCase().split(/[ '\-.]+/).filter(Boolean);
+  if (words.some(w => w.length >= 4 && !/[aeiouyáéíóúñ]/.test(w))) return { ok: false, error: 'Please type your real ' + label + '.' };
+  const joined = letters.toLowerCase();
+  if (words.some(w => NAME_BLOCK.indexOf(w) !== -1) || NAME_BLOCK.indexOf(joined) !== -1 ||
+      NAME_BAD_PARTS.some(b => joined.indexOf(b) !== -1))
+    return { ok: false, error: 'Please use your real ' + label + ' (no nicknames or joke names).' };
+  return { ok: true, value: niceCase_(s) };
+}
+// ---- end name check ----
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -421,13 +461,17 @@ $('checkinForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = $('formMsg'); msg.className = 'msg';
   if (!configured) { msg.className = 'msg err'; msg.textContent = 'The app is not connected yet (API_URL is missing).'; return; }
-  let name, division;
+  let name, division, firstName = '', lastName = '';
   if (pickedRole() === 'coach') {
     name = pickedCoach(); division = 'Coach';
     if (!name) { msg.className = 'msg err'; msg.textContent = 'Please tap your name.'; return; }
   } else {
-    name = $('name').value.trim();
-    if (!name) { msg.className = 'msg err'; msg.textContent = 'Please enter your name.'; $('name').focus(); return; }
+    const f = checkNamePart_($('fname').value, 'first name');
+    if (!f.ok) { msg.className = 'msg err'; msg.textContent = f.error; $('fname').focus(); return; }
+    const l = checkNamePart_($('lname').value, 'last name');
+    if (!l.ok) { msg.className = 'msg err'; msg.textContent = l.error; $('lname').focus(); return; }
+    $('fname').value = f.value; $('lname').value = l.value;
+    name = f.value + ' ' + l.value; firstName = f.value; lastName = l.value;
     division = pickedDivision();
     if (!division) { msg.className = 'msg err'; msg.textContent = 'Please choose your division (16U, 17U, 18U, 21U or 25U).'; return; }
   }
@@ -443,12 +487,12 @@ $('checkinForm').addEventListener('submit', async (e) => {
   }
   msg.textContent = 'Checking you in…';
   const res = await apiPost({
-    action: 'checkin', deviceId, name, division,
+    action: 'checkin', deviceId, name, firstName, lastName, division,
     lat: pos && pos.lat, lng: pos && pos.lng, acc: pos && pos.acc
   });
   btn.disabled = false;
   if (!res.ok) { msg.className = 'msg err'; msg.textContent = res.error || 'Something went wrong. Please try again.'; return; }
-  store.set('xmas_me', { deviceId, name, division, sharing: !!pos });
+  store.set('xmas_me', { deviceId, name, firstName, lastName, division, sharing: !!pos });
   if (pos) lastSent = { lat: pos.lat, lng: pos.lng, t: Date.now() };
   showDone();
   if (locNote) { $('doneMsg').className = 'msg err'; $('doneMsg').textContent = locNote; }
@@ -486,7 +530,12 @@ $('editBtn').addEventListener('click', () => {
   document.querySelectorAll('input[name=division], input[name=coach]').forEach(r => {
     r.checked = (r.name === 'division' && r.value === me.division) || (r.name === 'coach' && coach && r.value === me.name);
   });
-  $('name').value = coach ? '' : me.name;
+  if (!coach && me.firstName) { $('fname').value = me.firstName; $('lname').value = me.lastName || ''; }
+  else {
+    const parts = coach ? [] : String(me.name || '').trim().split(' ');
+    $('lname').value = parts.length > 1 ? parts.pop() : '';
+    $('fname').value = parts.join(' ');
+  }
   $('shareLoc').checked = true;
   showForm();
   $('checkinBtn').textContent = 'Save changes';
@@ -497,11 +546,21 @@ $('editBtn').addEventListener('click', () => {
 $('anotherBtn').addEventListener('click', () => {
   stopWatching();
   store.del('xmas_me'); lastSent = null;
-  $('name').value = ''; $('shareLoc').checked = true;
+  $('fname').value = ''; $('lname').value = ''; $('shareLoc').checked = true;
   document.querySelectorAll('input[name=division], input[name=coach]').forEach(r => { r.checked = false; });
   document.querySelector('input[name=role][value=player]').checked = true; syncRole();
-  showForm(); $('name').focus();
+  showForm(); $('fname').focus();
 });
+
+function removedByOrganizer() {
+  stopWatching();
+  store.del('xmas_me'); lastSent = null;
+  $('fname').value = ''; $('lname').value = '';
+  document.querySelectorAll('input[name=division], input[name=coach]').forEach(r => { r.checked = false; });
+  showForm();
+  $('formMsg').className = 'msg err';
+  $('formMsg').textContent = 'Your check-in was removed by the organizers. You can check in again below.';
+}
 
 /* ======================= PLAYER MAP ======================= */
 let pmap = null, pmarkers = {}, pfitted = false, pTimer = null, pList = [], pDiv = '';
@@ -511,7 +570,10 @@ async function loadPlayerMap() {
   try {
     const r = await fetch(API_URL + '?action=map&d=' + encodeURIComponent(me.deviceId) + '&t=' + Date.now());
     const j = await r.json();
-    if (!j.ok) { $('pmapInfo').textContent = j.error || 'Map not available.'; return; }
+    if (!j.ok) {
+      if (/check in first/i.test(j.error || '')) { removedByOrganizer(); return; }
+      $('pmapInfo').textContent = j.error || 'Map not available.'; return;
+    }
     pList = (j.people || []).filter(p => p.lat !== null && p.lng !== null);
     renderPlayerMap(j.total);
   } catch (e) { $('pmapInfo').textContent = 'Could not load the map — retrying…'; }
@@ -648,6 +710,12 @@ function render() {
     sub.textContent = ['in at ' + clock(p.checkedIn),
       hasLoc(p) ? '📍 ' + ago(p.lastUpdate) : 'no location'].filter(Boolean).join(' · ');
     who.append(nm, sub); row.append(dot, who);
+    if (p.id) {
+      const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'rm'; rm.textContent = '🗑 Remove';
+      rm.title = 'Remove ' + p.name;
+      rm.addEventListener('click', (ev) => { ev.stopPropagation(); removePerson(p, rm); });
+      row.appendChild(rm);
+    }
     row.addEventListener('click', () => focusPerson(p));
     list.appendChild(row);
   });
@@ -719,6 +787,16 @@ function focusPerson(p) {
   map.setView([p.lat, p.lng], 19);
   const m = markers[keyOf(p)]; if (m) m.openPopup();
   if (window.innerWidth <= 800) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function removePerson(p, btn) {
+  if (!confirm('Remove ' + p.name + (p.division ? ' (' + p.division + ')' : '') + '?\n\nThis deletes their check-in and location from the list, the map and the Google Sheet.')) return;
+  btn.disabled = true; btn.textContent = 'Removing…';
+  const res = await apiPost({ action: 'remove', pin: pinValue, id: p.id });
+  if (!res.ok) { alert(res.error || 'Could not remove. Try again.'); btn.disabled = false; btn.textContent = '🗑 Remove'; return; }
+  people = people.filter(x => x.id !== p.id);
+  render();
+  loadPeople();
 }
 
 function downloadCsv() {
