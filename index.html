@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas Party Check-In</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root {
+    --bg: #000000; --card: #061a2b; --card2: #0a2740; --ink: #eafcff; --muted: #8db4c6;
+    --cyan: #5eedf1; --cyan-dark: #3fd3d8; --navy: #004579; --navy-2: #0b5a94;
+    --amber: #f2b84b; --danger: #ff7b8a; --line: #12405f; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg) radial-gradient(circle at 50% -10%, #00355d 0, transparent 55%);
+    color: var(--ink); min-height: 100vh;
+  }
+  header { color: #fff; text-align: center; padding: 28px 16px 18px; }
+  header .tree { font-size: 40px; line-height: 1; }
+  header h1 { margin: 8px 0 4px; font-size: 24px; letter-spacing: .2px; }
+  header p { margin: 0; color: var(--cyan); font-size: 14px; }
+  main { max-width: 480px; margin: 0 auto; padding: 0 16px 40px; }
+  main.wide { max-width: 1100px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; box-shadow: 0 0 0 1px rgba(94,237,241,.04), 0 10px 30px rgba(0,69,121,.35); margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 18px; }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 14px 0 6px; }
+  input[type=text], input[type=password], input[type=search] {
+    width: 100%; font-size: 17px; padding: 12px 14px; border: 1.5px solid var(--line);
+    border-radius: 10px; outline: none; background: #020e18; color: var(--ink);
+  }
+  input::placeholder { color: #557d90; }
+  input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(94,237,241,.18); }
+  .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; font-size: 14px; font-weight: 500; }
+  .check input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--cyan); flex: none; }
+  .note { color: var(--muted); font-size: 13px; margin: 6px 0 0 30px; }
+  button {
+    font: inherit; font-weight: 700; font-size: 16px; border: 0; border-radius: 10px;
+    padding: 13px 16px; cursor: pointer; width: 100%; margin-top: 18px;
+    background: var(--cyan); color: #00223d;
+  }
+  button:hover { background: var(--cyan-dark); }
+  button:disabled { opacity: .6; cursor: wait; }
+  button.secondary { background: var(--navy); color: #fff; }
+  button.secondary:hover { background: var(--navy-2); }
+  button.small { width: auto; padding: 9px 14px; font-size: 14px; margin: 0; }
+  .msg { margin-top: 12px; font-size: 14px; min-height: 1em; color: var(--cyan); }
+  .msg.err { color: var(--danger); }
+  .done { text-align: center; }
+  .done .big { font-size: 48px; }
+  .done h2 { font-size: 22px; margin: 6px 0; }
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+  .pill.on { background: rgba(94,237,241,.15); color: var(--cyan); border: 1px solid rgba(94,237,241,.4); }
+  .pill.off { background: #0d2233; color: var(--muted); border: 1px solid var(--line); }
+  .linkbtn { background: none; color: var(--muted); text-decoration: underline; font-weight: 500; font-size: 13px; padding: 6px; margin-top: 10px; }
+  .linkbtn:hover { background: none; color: var(--cyan); }
+  .hidden { display: none !important; }
+
+  /* Organizer view */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .stat .n { font-size: 28px; font-weight: 800; color: var(--cyan); }
+  .stat .l { font-size: 13px; color: var(--muted); }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .toolbar .grow { flex: 1; min-width: 160px; }
+  .toolbar label { margin: 0; display: flex; gap: 6px; align-items: center; font-weight: 500; }
+  .toolbar label input { accent-color: var(--cyan); }
+  .layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+  #map { height: 520px; border-radius: 10px; background: #021422; border: 1px solid var(--line); }
+  .maphint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle; margin-right: 3px; }
+  .list { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #031320; }
+  .row { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: var(--card2); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #3a5566; }
+  .dot.live { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+  .dot.stale { background: var(--amber); }
+  .row .who { flex: 1; min-width: 0; }
+  .row .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .sub { font-size: 12px; color: var(--muted); }
+  .empty { padding: 24px; text-align: center; color: var(--muted); font-size: 14px; }
+  .updated { font-size: 12px; color: var(--muted); text-align: right; margin-bottom: 8px; }
+  .leaflet-tooltip.name { font-size: 11px; font-weight: 600; padding: 1px 5px; background: #00223d; color: #fff; border-color: var(--cyan); }
+  .leaflet-tooltip-top.name::before { border-top-color: var(--cyan); }
+
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 2000; }
+  .modal .card { max-width: 420px; width: 100%; text-align: center; }
+  #qrbox { display: flex; justify-content: center; margin: 12px auto; background: #fff; padding: 14px; border-radius: 10px; width: max-content; }
+  #qrbox img, #qrbox canvas { width: 280px; height: 280px; }
+  .qrurl { font-size: 12px; color: var(--muted); word-break: break-all; }
+  .row2 { display: flex; gap: 8px; } .row2 button { margin-top: 12px; }
+
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
+    #map { height: 380px; }
+    .stats { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat .n { font-size: 22px; }
+  }
+  @media print {
+    body { background: #fff; color: #000; }
+    body > *:not(.modal) { display: none !important; }
+    .modal { position: static; background: none; }
+    .modal .card { box-shadow: none; background: #fff; border: 0; color: #000; }
+    .modal button { display: none; }
+    #qrbox img, #qrbox canvas { width: 420px; height: 420px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="tree">🎄</div>
+  <h1 id="title">Christmas Party Check-In</h1>
+  <p id="subtitle"></p>
+</header>
+
+<!-- ============ PLAYER VIEW ============ -->
+<main id="playerView" class="hidden">
+  <div class="card" id="formCard">
+    <h2>Welcome, ballers! 🏀</h2>
+    <form id="checkinForm" autocomplete="on">
+      <label for="name">Your name</label>
+      <input type="text" id="name" name="name" maxlength="60" placeholder="e.g. Juan Dela Cruz" required autocomplete="name">
+      <label class="check"><input type="checkbox" id="shareLoc" checked> Share my location with the organizers</label>
+      <p class="note">This is only for today's party, so the organizers can see who is where on the farm. Your phone will ask for permission. You can stop sharing anytime.</p>
+      <button type="submit" id="checkinBtn">Check in</button>
+      <div class="msg" id="formMsg" role="status"></div>
+    </form>
+  </div>
+
+  <div class="card done hidden" id="doneCard">
+    <div class="big">🎅</div>
+    <h2>You're checked in, <span id="doneName"></span>!</h2>
+    <p style="margin:4px 0 14px;color:var(--muted)">Merry Christmas and enjoy the party.</p>
+    <div><span class="pill off" id="locPill">Location: off</span></div>
+    <p class="note" id="locNote" style="margin:10px 0 0">Keep this page open to keep your spot on the map updated.</p>
+    <button type="button" id="shareNowBtn">Share my location now</button>
+    <button type="button" class="secondary" id="stopBtn">Stop sharing my location</button>
+    <div class="msg" id="doneMsg" role="status"></div>
+    <button type="button" class="linkbtn" id="anotherBtn">Check in another person on this phone</button>
+  </div>
+</main>
+
+<!-- ============ ORGANIZER VIEW ============ -->
+<main id="adminView" class="wide hidden">
+  <div class="card" id="pinCard" style="max-width:420px;margin:0 auto 16px">
+    <h2>Organizer view</h2>
+    <form id="pinForm">
+      <label for="pin">Organizer PIN</label>
+      <input type="password" id="pin" inputmode="numeric" autocomplete="off" required>
+      <button type="submit">Open dashboard</button>
+      <div class="msg err" id="pinMsg"></div>
+    </form>
+  </div>
+
+  <div id="dash" class="hidden">
+    <div class="updated" id="updated"></div>
+    <div class="stats">
+      <div class="stat"><div class="n" id="sTotal">0</div><div class="l">Checked in</div></div>
+      <div class="stat"><div class="n" id="sLive">0</div><div class="l">Location live (≤10 min)</div></div>
+      <div class="stat"><div class="n" id="sOff">0</div><div class="l">Not sharing / old</div></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <input type="search" class="grow" id="search" placeholder="Find a player…">
+        <label><input type="checkbox" id="showNames" checked> Names on map</label>
+        <button type="button" class="small secondary" id="fitBtn">Show everyone</button>
+        <button type="button" class="small secondary" id="refreshBtn">Refresh</button>
+        <button type="button" class="small" id="qrBtn">Show QR code</button>
+        <button type="button" class="small secondary" id="csvBtn">Download list</button>
+      </div>
+      <div class="layout">
+        <div>
+          <div id="map"></div>
+          <div class="maphint"><span class="key" style="background:#5eedf1"></span>updated in the last 10 min · <span class="key" style="background:#f2b84b"></span>older · Tap a name in the list to find them.</div>
+        </div>
+        <div class="list" id="list"><div class="empty">No one has checked in yet.</div></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="modal hidden" id="qrModal">
+  <div class="card">
+    <h2 id="qrTitle">Scan to check in 🎄</h2>
+    <div id="qrbox"></div>
+    <div class="qrurl" id="qrUrl"></div>
+    <div class="row2">
+      <button type="button" onclick="window.print()">Print</button>
+      <button type="button" class="secondary" id="qrClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+/* ================= SETTINGS — edit these two lines ================= */
+const API_URL    = 'PASTE_YOUR_WEB_APP_URL_HERE';   // from Apps Script → Deploy → Web app URL (ends in /exec)
+const EVENT_NAME = 'Christmas Party at the Farm';
+/* =================================================================== */
+
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+$('subtitle').textContent = EVENT_NAME;
+const configured = API_URL.startsWith('https://');
+
+async function apiPost(payload, tries = 2) {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const j = await r.json();
+      if (j.ok || i === tries - 1) return j;
+    } catch (e) {
+      if (i === tries - 1) return { ok: false, error: 'No connection. Check your internet and try again.' };
+    }
+    await new Promise(res => setTimeout(res, 1500));
+  }
+}
+
+function newDeviceId() {
+  return 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+}
+
+/* ======================= PLAYER ======================= */
+let watchId = null, lastSent = null, pending = null;
+
+function getPosition(timeout = 15000) {
+  return new Promise((resolve) => {
+    if (!('geolocation' in navigator)) return resolve({ error: 'Your browser cannot share location.' });
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+      (err) => resolve({ error: err.code === 1
+        ? 'Location permission was blocked. You can allow it in your browser settings.'
+        : 'Could not get your location right now.' }),
+      { enableHighAccuracy: true, timeout, maximumAge: 30000 }
+    );
+  });
+}
+
+function distM(a, b) {
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+async function sendLocation(pos, force) {
+  const me = store.get('xmas_me');
+  if (!me || !me.sharing) return;
+  const now = Date.now();
+  // Send at most once a minute, or right away if they moved more than 30 m.
+  if (!force && lastSent && now - lastSent.t < 60000 && distM(lastSent, pos) < 30) { pending = pos; return; }
+  lastSent = { lat: pos.lat, lng: pos.lng, t: now };
+  pending = null;
+  await apiPost({ action: 'location', deviceId: me.deviceId, lat: pos.lat, lng: pos.lng, acc: pos.acc }, 1);
+}
+
+function startWatching() {
+  if (watchId !== null || !('geolocation' in navigator)) return;
+  watchId = navigator.geolocation.watchPosition(
+    (p) => sendLocation({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+    () => {},
+    { enableHighAccuracy: true, maximumAge: 30000 }
+  );
+}
+function stopWatching() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+}
+setInterval(() => { if (pending) sendLocation(pending, true); }, 60000);
+document.addEventListener('visibilitychange', async () => {
+  const me = store.get('xmas_me');
+  if (document.visibilityState === 'visible' && me && me.sharing) {
+    const pos = await getPosition(10000);
+    if (!pos.error) sendLocation(pos, true);
+  }
+});
+
+function showDone() {
+  const me = store.get('xmas_me');
+  $('formCard').classList.add('hidden');
+  $('doneCard').classList.remove('hidden');
+  $('doneName').textContent = me.name;
+  const pill = $('locPill');
+  pill.textContent = me.sharing ? 'Location: sharing 📍' : 'Location: off';
+  pill.className = 'pill ' + (me.sharing ? 'on' : 'off');
+  $('locNote').classList.toggle('hidden', !me.sharing);
+  $('stopBtn').classList.toggle('hidden', !me.sharing);
+  $('shareNowBtn').textContent = me.sharing ? 'Update my location now' : 'Share my location';
+  if (me.sharing) startWatching(); else stopWatching();
+}
+
+function showForm() {
+  $('doneCard').classList.add('hidden');
+  $('formCard').classList.remove('hidden');
+  $('formMsg').textContent = '';
+}
+
+$('checkinForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('formMsg'); msg.className = 'msg';
+  if (!configured) { msg.className = 'msg err'; msg.textContent = 'The app is not connected yet (API_URL is missing).'; return; }
+  const name = $('name').value.trim();
+  if (!name) return;
+  const btn = $('checkinBtn'); btn.disabled = true;
+  const prev = store.get('xmas_me');
+  const deviceId = (prev && prev.deviceId) || newDeviceId();
+  const wantLoc = $('shareLoc').checked;
+  let pos = null, locNote = '';
+  if (wantLoc) {
+    msg.textContent = 'Getting your location…';
+    pos = await getPosition();
+    if (pos.error) { locNote = pos.error; pos = null; }
+  }
+  msg.textContent = 'Checking you in…';
+  const res = await apiPost({
+    action: 'checkin', deviceId, name,
+    lat: pos && pos.lat, lng: pos && pos.lng, acc: pos && pos.acc
+  });
+  btn.disabled = false;
+  if (!res.ok) { msg.className = 'msg err'; msg.textContent = res.error || 'Something went wrong. Please try again.'; return; }
+  store.set('xmas_me', { deviceId, name, sharing: !!pos });
+  if (pos) lastSent = { lat: pos.lat, lng: pos.lng, t: Date.now() };
+  showDone();
+  if (locNote) { $('doneMsg').className = 'msg err'; $('doneMsg').textContent = locNote; }
+});
+
+$('shareNowBtn').addEventListener('click', async () => {
+  const me = store.get('xmas_me'); const m = $('doneMsg');
+  m.className = 'msg'; m.textContent = 'Getting your location…';
+  const pos = await getPosition();
+  if (pos.error) { m.className = 'msg err'; m.textContent = pos.error; return; }
+  me.sharing = true; store.set('xmas_me', me);
+  await sendLocation(pos, true);
+  m.textContent = 'Location updated ✔';
+  showDone();
+});
+
+$('stopBtn').addEventListener('click', async () => {
+  const me = store.get('xmas_me'); const m = $('doneMsg');
+  stopWatching();
+  me.sharing = false; store.set('xmas_me', me);
+  m.className = 'msg'; m.textContent = 'Stopping…';
+  const res = await apiPost({ action: 'stop', deviceId: me.deviceId });
+  m.textContent = res.ok ? 'Location sharing stopped and removed from the map.' : (res.error || 'Could not reach the server.');
+  showDone();
+});
+
+$('anotherBtn').addEventListener('click', () => {
+  stopWatching();
+  store.del('xmas_me'); lastSent = null;
+  $('name').value = ''; $('shareLoc').checked = true;
+  showForm(); $('name').focus();
+});
+
+/* ======================= ORGANIZER ======================= */
+let map = null, markers = {}, people = [], fitted = false, pinValue = '';
+const LIVE_MS = 10 * 60 * 1000;
+
+function ago(ms) {
+  if (!ms) return '';
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  return Math.floor(s / 3600) + ' h ago';
+}
+const clock = (ms) => ms ? new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+const keyOf = (p) => p.name + '|' + p.checkedIn;
+const hasLoc = (p) => p.sharing && p.lat !== null && p.lng !== null;
+const isLive = (p) => hasLoc(p) && p.lastUpdate && Date.now() - p.lastUpdate <= LIVE_MS;
+
+function initMap() {
+  if (map || !window.L) return;
+  const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '© OpenStreetMap contributors'
+  });
+  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    maxZoom: 19, attribution: 'Imagery © Esri'
+  });
+  map = L.map('map', { layers: [sat] }).setView([13.62, 123.19], 13); // starts near Naga City until people check in
+  L.control.layers({ 'Satellite': sat, 'Street map': street }).addTo(map);
+}
+
+async function loadPeople() {
+  const url = API_URL + '?action=list&pin=' + encodeURIComponent(pinValue) + '&t=' + Date.now();
+  try {
+    const r = await fetch(url);
+    const j = await r.json();
+    if (!j.ok) return j;
+    people = j.people || [];
+    render();
+    $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' · refreshes every 20 s';
+    return j;
+  } catch (e) {
+    $('updated').textContent = 'Could not reach the server — retrying…';
+    return { ok: false, error: 'No connection' };
+  }
+}
+
+function render() {
+  const q = $('search').value.trim().toLowerCase();
+  const live = people.filter(isLive).length;
+  $('sTotal').textContent = people.length;
+  $('sLive').textContent = live;
+  $('sOff').textContent = people.length - live;
+
+  // List (newest check-in first)
+  const list = $('list');
+  const shown = people
+    .filter(p => !q || p.name.toLowerCase().includes(q))
+    .sort((a, b) => (b.checkedIn || 0) - (a.checkedIn || 0));
+  list.textContent = '';
+  if (!shown.length) {
+    const d = document.createElement('div'); d.className = 'empty';
+    d.textContent = people.length ? 'No match.' : 'No one has checked in yet.';
+    list.appendChild(d);
+  }
+  shown.forEach(p => {
+    const row = document.createElement('div'); row.className = 'row';
+    const dot = document.createElement('span');
+    dot.className = 'dot' + (isLive(p) ? ' live' : hasLoc(p) ? ' stale' : '');
+    const who = document.createElement('div'); who.className = 'who';
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = p.name;
+    const sub = document.createElement('div'); sub.className = 'sub';
+    sub.textContent = ['in at ' + clock(p.checkedIn),
+      hasLoc(p) ? '📍 ' + ago(p.lastUpdate) : 'no location'].filter(Boolean).join(' · ');
+    who.append(nm, sub); row.append(dot, who);
+    row.addEventListener('click', () => focusPerson(p));
+    list.appendChild(row);
+  });
+
+  // Map markers
+  if (!map) return;
+  const seen = {};
+  const showNames = $('showNames').checked;
+  people.filter(hasLoc).forEach(p => {
+    const k = keyOf(p); seen[k] = true;
+    const color = isLive(p) ? '#5eedf1' : '#f2b84b';
+    const label = esc(p.name);
+    const popup = '<b>' + esc(p.name) + '</b>' +
+      '<br>Updated ' + esc(ago(p.lastUpdate)) + (p.acc ? ' · ±' + Math.round(p.acc) + ' m' : '') +
+      '<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '">Directions</a>';
+    let m = markers[k];
+    if (!m) {
+      m = L.circleMarker([p.lat, p.lng], { radius: 8, weight: 2, color: '#004579', fillOpacity: 1 }).addTo(map);
+      markers[k] = m;
+    }
+    m.setLatLng([p.lat, p.lng]).setStyle({ fillColor: color });
+    m.unbindTooltip().bindTooltip(label, { permanent: showNames, direction: 'top', offset: [0, -8], className: 'name' });
+    if (m.getPopup()) m.setPopupContent(popup); else m.bindPopup(popup);
+  });
+  Object.keys(markers).forEach(k => { if (!seen[k]) { map.removeLayer(markers[k]); delete markers[k]; } });
+  if (!fitted && Object.keys(markers).length) { fitAll(); fitted = true; }
+}
+
+function fitAll() {
+  const pts = people.filter(hasLoc).map(p => [p.lat, p.lng]);
+  if (!map || !pts.length) return;
+  if (pts.length === 1) map.setView(pts[0], 18);
+  else map.fitBounds(pts, { padding: [40, 40], maxZoom: 19 });
+}
+
+function focusPerson(p) {
+  if (!hasLoc(p)) { alert(p.name + ' is not sharing a location.'); return; }
+  if (!map) return;
+  map.setView([p.lat, p.lng], 19);
+  const m = markers[keyOf(p)]; if (m) m.openPopup();
+  if (window.innerWidth <= 800) $('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function downloadCsv() {
+  const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const lines = [['Name', 'Checked in', 'Last location update', 'Latitude', 'Longitude', 'Sharing'].map(cell).join(',')];
+  people.forEach(p => lines.push([p.name, p.checkedIn ? new Date(p.checkedIn).toLocaleString() : '',
+    p.lastUpdate ? new Date(p.lastUpdate).toLocaleString() : '', p.lat, p.lng, p.sharing ? 'Yes' : 'No'].map(cell).join(',')));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'party-attendance.csv'; a.click();
+}
+
+function showQr() {
+  const url = location.origin + location.pathname;
+  $('qrbox').textContent = '';
+  if (window.QRCode) new QRCode($('qrbox'), { text: url, width: 560, height: 560, correctLevel: QRCode.CorrectLevel.M });
+  else $('qrbox').textContent = 'QR library did not load.';
+  $('qrUrl').textContent = url;
+  $('qrModal').classList.remove('hidden');
+}
+
+let refreshTimer = null;
+$('pinForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!configured) { $('pinMsg').textContent = 'API_URL is not set yet in index.html.'; return; }
+  pinValue = $('pin').value.trim();
+  $('pinMsg').textContent = '';
+  const j = await loadPeople();
+  if (!j.ok) { $('pinMsg').textContent = j.error || 'Could not open the dashboard.'; return; }
+  try { sessionStorage.setItem('xmas_pin', pinValue); } catch (err) {}
+  $('pinCard').classList.add('hidden');
+  $('dash').classList.remove('hidden');
+  initMap(); render();
+  setTimeout(() => map && map.invalidateSize(), 50);
+  clearInterval(refreshTimer); refreshTimer = setInterval(loadPeople, 20000);
+});
+$('search').addEventListener('input', render);
+$('showNames').addEventListener('change', render);
+$('fitBtn').addEventListener('click', fitAll);
+$('refreshBtn').addEventListener('click', loadPeople);
+$('qrBtn').addEventListener('click', showQr);
+$('csvBtn').addEventListener('click', downloadCsv);
+$('qrClose').addEventListener('click', () => $('qrModal').classList.add('hidden'));
+
+/* ======================= START ======================= */
+const isAdmin = /(^|[?&#])admin\b/.test(location.search + location.hash);
+if (isAdmin) {
+  $('title').textContent = 'Party Organizer Dashboard';
+  $('adminView').classList.remove('hidden');
+  let saved = null; try { saved = sessionStorage.getItem('xmas_pin'); } catch (e) {}
+  if (saved) { $('pin').value = saved; $('pinForm').dispatchEvent(new Event('submit', { cancelable: true })); }
+} else {
+  $('playerView').classList.remove('hidden');
+  if (store.get('xmas_me')) showDone(); else showForm();
+  if (!configured) { $('formMsg').className = 'msg err'; $('formMsg').textContent = 'Setup needed: paste your Apps Script URL into API_URL.'; }
+}
+</script>
+</body>
+</html>
