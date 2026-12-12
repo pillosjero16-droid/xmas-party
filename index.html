@@ -57,6 +57,20 @@
   .linkbtn { background: none; color: var(--muted); text-decoration: underline; font-weight: 500; font-size: 13px; padding: 6px; margin-top: 10px; }
   .linkbtn:hover { background: none; color: var(--cyan); }
   .hidden { display: none !important; }
+  .divs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .divs label { margin: 0; position: relative; display: block; }
+  .divs input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .divs span { display: block; text-align: center; padding: 12px 0; border: 1.5px solid var(--line); border-radius: 10px;
+    background: #020e18; font-weight: 800; font-size: 15px; border-left: 5px solid var(--c); }
+  .divs input:checked + span { background: var(--c); color: var(--t, #00121f); border-color: var(--b, var(--c)); }
+  .divs input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; color: #00121f; margin-right: 6px; vertical-align: 1px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip { width: auto; margin: 0; padding: 7px 12px; font-size: 13px; font-weight: 700; border-radius: 99px;
+    background: #031320; color: var(--ink); border: 1.5px solid var(--line); display: inline-flex; align-items: center; gap: 7px; }
+  .chip:hover { background: var(--card2); }
+  .chip i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .chip.on { border-color: var(--cyan); background: var(--card2); }
 
   /* Organizer view */
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
@@ -76,8 +90,8 @@
   .row:last-child { border-bottom: 0; }
   .row:hover { background: var(--card2); }
   .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #3a5566; }
-  .dot.live { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
-  .dot.stale { background: var(--amber); }
+  .dot.stale { opacity: .4; }
+  .dot.noloc { background: transparent !important; border: 2px solid #3a5566; }
   .row .who { flex: 1; min-width: 0; }
   .row .nm { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row .sub { font-size: 12px; color: var(--muted); }
@@ -123,6 +137,8 @@
     <form id="checkinForm" autocomplete="on">
       <label for="name">Your name</label>
       <input type="text" id="name" name="name" maxlength="60" placeholder="e.g. Juan Dela Cruz" required autocomplete="name">
+      <label>Your division</label>
+      <div class="divs" role="radiogroup" aria-label="Division" id="divs"></div>
       <label class="check"><input type="checkbox" id="shareLoc" checked> Share my location with the organizers</label>
       <p class="note">This is only for today's party, so the organizers can see who is where on the farm. Your phone will ask for permission. You can stop sharing anytime.</p>
       <button type="submit" id="checkinBtn">Check in</button>
@@ -134,7 +150,7 @@
     <div class="big">🎅</div>
     <h2>You're checked in, <span id="doneName"></span>!</h2>
     <p style="margin:4px 0 14px;color:var(--muted)">Merry Christmas and enjoy the party.</p>
-    <div><span class="pill off" id="locPill">Location: off</span></div>
+    <div><span class="badge" id="doneDiv" style="font-size:13px;padding:4px 10px"></span><span class="pill off" id="locPill">Location: off</span></div>
     <p class="note" id="locNote" style="margin:10px 0 0">Keep this page open to keep your spot on the map updated.</p>
     <button type="button" id="shareNowBtn">Share my location now</button>
     <button type="button" class="secondary" id="stopBtn">Stop sharing my location</button>
@@ -163,6 +179,7 @@
       <div class="stat"><div class="n" id="sOff">0</div><div class="l">Not sharing / old</div></div>
     </div>
     <div class="card">
+      <div class="chips" id="chips"></div>
       <div class="toolbar">
         <input type="search" class="grow" id="search" placeholder="Find a player…">
         <label><input type="checkbox" id="showNames" checked> Names on map</label>
@@ -174,7 +191,7 @@
       <div class="layout">
         <div>
           <div id="map"></div>
-          <div class="maphint"><span class="key" style="background:#5eedf1"></span>updated in the last 10 min · <span class="key" style="background:#f2b84b"></span>older · Tap a name in the list to find them.</div>
+          <div class="maphint">Dot color = division (tap a division above to show only that group) · Faded dot = location older than 10 min · Tap a name in the list to find them.</div>
         </div>
         <div class="list" id="list"><div class="empty">No one has checked in yet.</div></div>
       </div>
@@ -202,6 +219,12 @@ const API_URL    = 'https://script.google.com/macros/s/AKfycbx68v9jJ2CDIFKrh3VIg
 const EVENT_NAME = 'Christmas Party at the Farm';
 /* =================================================================== */
 
+const DIVISIONS = { '16U': '#ff5c8a', '17U': '#ffd23f', '18U': '#5eedf1', '21U': '#000000', '25U': '#b98cff' };
+const NO_DIV = '#8db4c6';
+const divColor = (d) => DIVISIONS[d] || NO_DIV;
+const isBlack = (d) => divColor(d) === '#000000';
+const divText = (d) => isBlack(d) ? '#ffffff' : '#00121f';
+
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
@@ -211,6 +234,14 @@ const store = {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 $('subtitle').textContent = EVENT_NAME;
+Object.keys(DIVISIONS).forEach(d => {
+  const l = document.createElement('label'); l.style.setProperty('--c', DIVISIONS[d]);
+  if (isBlack(d)) { l.style.setProperty('--t', '#ffffff'); l.style.setProperty('--b', '#ffffff'); }
+  const i = document.createElement('input'); i.type = 'radio'; i.name = 'division'; i.value = d;
+  const s = document.createElement('span'); s.textContent = d;
+  l.append(i, s); $('divs').appendChild(l);
+});
+const pickedDivision = () => { const r = document.querySelector('input[name=division]:checked'); return r ? r.value : ''; };
 const configured = API_URL.startsWith('https://');
 
 async function apiPost(payload, tries = 2) {
@@ -294,6 +325,11 @@ function showDone() {
   $('formCard').classList.add('hidden');
   $('doneCard').classList.remove('hidden');
   $('doneName').textContent = me.name;
+  $('doneDiv').textContent = me.division || '';
+  $('doneDiv').style.background = divColor(me.division);
+  $('doneDiv').style.color = divText(me.division);
+  $('doneDiv').style.boxShadow = isBlack(me.division) ? 'inset 0 0 0 1px #fff' : 'none';
+  $('doneDiv').classList.toggle('hidden', !me.division);
   const pill = $('locPill');
   pill.textContent = me.sharing ? 'Location: sharing 📍' : 'Location: off';
   pill.className = 'pill ' + (me.sharing ? 'on' : 'off');
@@ -315,6 +351,8 @@ $('checkinForm').addEventListener('submit', async (e) => {
   if (!configured) { msg.className = 'msg err'; msg.textContent = 'The app is not connected yet (API_URL is missing).'; return; }
   const name = $('name').value.trim();
   if (!name) return;
+  const division = pickedDivision();
+  if (!division) { msg.className = 'msg err'; msg.textContent = 'Please choose your division (16U, 17U, 18U, 21U or 25U).'; return; }
   const btn = $('checkinBtn'); btn.disabled = true;
   const prev = store.get('xmas_me');
   const deviceId = (prev && prev.deviceId) || newDeviceId();
@@ -327,12 +365,12 @@ $('checkinForm').addEventListener('submit', async (e) => {
   }
   msg.textContent = 'Checking you in…';
   const res = await apiPost({
-    action: 'checkin', deviceId, name,
+    action: 'checkin', deviceId, name, division,
     lat: pos && pos.lat, lng: pos && pos.lng, acc: pos && pos.acc
   });
   btn.disabled = false;
   if (!res.ok) { msg.className = 'msg err'; msg.textContent = res.error || 'Something went wrong. Please try again.'; return; }
-  store.set('xmas_me', { deviceId, name, sharing: !!pos });
+  store.set('xmas_me', { deviceId, name, division, sharing: !!pos });
   if (pos) lastSent = { lat: pos.lat, lng: pos.lng, t: Date.now() };
   showDone();
   if (locNote) { $('doneMsg').className = 'msg err'; $('doneMsg').textContent = locNote; }
@@ -363,11 +401,12 @@ $('anotherBtn').addEventListener('click', () => {
   stopWatching();
   store.del('xmas_me'); lastSent = null;
   $('name').value = ''; $('shareLoc').checked = true;
+  document.querySelectorAll('input[name=division]').forEach(r => { r.checked = false; });
   showForm(); $('name').focus();
 });
 
 /* ======================= ORGANIZER ======================= */
-let map = null, markers = {}, people = [], fitted = false, pinValue = '';
+let map = null, markers = {}, people = [], fitted = false, pinValue = '', divFilter = '';
 const LIVE_MS = 10 * 60 * 1000;
 
 function ago(ms) {
@@ -417,9 +456,26 @@ function render() {
   $('sLive').textContent = live;
   $('sOff').textContent = people.length - live;
 
+  // Division chips (click to filter)
+  const chips = $('chips'); chips.textContent = '';
+  const mkChip = (key, text, color) => {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'chip' + (divFilter === key ? ' on' : '');
+    if (color) { const i = document.createElement('i'); i.style.background = color; if (color === '#000000') i.style.boxShadow = '0 0 0 1.5px #fff'; b.appendChild(i); }
+    b.appendChild(document.createTextNode(text));
+    b.addEventListener('click', () => { divFilter = divFilter === key ? '' : key; render(); });
+    chips.appendChild(b);
+  };
+  mkChip('', 'All · ' + people.length);
+  Object.keys(DIVISIONS).forEach(d => mkChip(d, d + ' · ' + people.filter(p => p.division === d).length, DIVISIONS[d]));
+  const noDiv = people.filter(p => !DIVISIONS[p.division]).length;
+  if (noDiv) mkChip('none', 'No division · ' + noDiv, NO_DIV);
+  const inFilter = (p) => !divFilter || (divFilter === 'none' ? !DIVISIONS[p.division] : p.division === divFilter);
+
   // List (newest check-in first)
   const list = $('list');
   const shown = people
+    .filter(inFilter)
     .filter(p => !q || p.name.toLowerCase().includes(q))
     .sort((a, b) => (b.checkedIn || 0) - (a.checkedIn || 0));
   list.textContent = '';
@@ -431,9 +487,13 @@ function render() {
   shown.forEach(p => {
     const row = document.createElement('div'); row.className = 'row';
     const dot = document.createElement('span');
-    dot.className = 'dot' + (isLive(p) ? ' live' : hasLoc(p) ? ' stale' : '');
+    dot.className = 'dot' + (!hasLoc(p) ? ' noloc' : isLive(p) ? '' : ' stale');
+    dot.style.background = divColor(p.division);
+    if (isBlack(p.division)) dot.style.boxShadow = '0 0 0 1.5px #fff';
     const who = document.createElement('div'); who.className = 'who';
-    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = p.name;
+    const nm = document.createElement('div'); nm.className = 'nm';
+    if (p.division) { const bd = document.createElement('span'); bd.className = 'badge'; bd.style.background = divColor(p.division); bd.style.color = divText(p.division); if (isBlack(p.division)) bd.style.boxShadow = 'inset 0 0 0 1px #fff'; bd.textContent = p.division; nm.appendChild(bd); }
+    nm.appendChild(document.createTextNode(p.name));
     const sub = document.createElement('div'); sub.className = 'sub';
     sub.textContent = ['in at ' + clock(p.checkedIn),
       hasLoc(p) ? '📍 ' + ago(p.lastUpdate) : 'no location'].filter(Boolean).join(' · ');
@@ -446,19 +506,20 @@ function render() {
   if (!map) return;
   const seen = {};
   const showNames = $('showNames').checked;
-  people.filter(hasLoc).forEach(p => {
+  people.filter(hasLoc).filter(inFilter).forEach(p => {
     const k = keyOf(p); seen[k] = true;
-    const color = isLive(p) ? '#5eedf1' : '#f2b84b';
-    const label = esc(p.name);
-    const popup = '<b>' + esc(p.name) + '</b>' +
+    const color = divColor(p.division);
+    const live = isLive(p);
+    const label = (p.division ? esc(p.division) + ' · ' : '') + esc(p.name);
+    const popup = '<b>' + esc(p.name) + '</b>' + (p.division ? ' (' + esc(p.division) + ')' : '') +
       '<br>Updated ' + esc(ago(p.lastUpdate)) + (p.acc ? ' · ±' + Math.round(p.acc) + ' m' : '') +
       '<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '">Directions</a>';
     let m = markers[k];
     if (!m) {
-      m = L.circleMarker([p.lat, p.lng], { radius: 8, weight: 2, color: '#004579', fillOpacity: 1 }).addTo(map);
+      m = L.circleMarker([p.lat, p.lng], { radius: 9, weight: 2 }).addTo(map);
       markers[k] = m;
     }
-    m.setLatLng([p.lat, p.lng]).setStyle({ fillColor: color });
+    m.setLatLng([p.lat, p.lng]).setStyle({ fillColor: color, fillOpacity: live ? 1 : 0.4, color: isBlack(p.division) ? '#ffffff' : (live ? '#00121f' : '#55707f'), weight: isBlack(p.division) ? 2.5 : 2, dashArray: live ? null : '3 3' });
     m.unbindTooltip().bindTooltip(label, { permanent: showNames, direction: 'top', offset: [0, -8], className: 'name' });
     if (m.getPopup()) m.setPopupContent(popup); else m.bindPopup(popup);
   });
@@ -483,8 +544,8 @@ function focusPerson(p) {
 
 function downloadCsv() {
   const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const lines = [['Name', 'Checked in', 'Last location update', 'Latitude', 'Longitude', 'Sharing'].map(cell).join(',')];
-  people.forEach(p => lines.push([p.name, p.checkedIn ? new Date(p.checkedIn).toLocaleString() : '',
+  const lines = [['Name', 'Division', 'Checked in', 'Last location update', 'Latitude', 'Longitude', 'Sharing'].map(cell).join(',')];
+  people.forEach(p => lines.push([p.name, p.division, p.checkedIn ? new Date(p.checkedIn).toLocaleString() : '',
     p.lastUpdate ? new Date(p.lastUpdate).toLocaleString() : '', p.lat, p.lng, p.sharing ? 'Yes' : 'No'].map(cell).join(',')));
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'party-attendance.csv'; a.click();
