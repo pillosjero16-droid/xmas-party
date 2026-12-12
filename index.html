@@ -33,8 +33,8 @@
   }
   input::placeholder { color: #557d90; }
   input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(94,237,241,.18); }
-  .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 16px; font-size: 14px; font-weight: 500; }
-  .check input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--cyan); flex: none; }
+  .check { display: flex; align-items: flex-start; margin-top: 16px; font-size: 14px; font-weight: 500; }
+  .check input { width: 20px; height: 20px; margin: 1px 10px 0 0; accent-color: var(--cyan); flex: none; }
   .note { color: var(--muted); font-size: 13px; margin: 6px 0 0 30px; }
   button {
     font: inherit; font-weight: 700; font-size: 16px; border: 0; border-radius: 10px;
@@ -57,13 +57,15 @@
   .linkbtn { background: none; color: var(--muted); text-decoration: underline; font-weight: 500; font-size: 13px; padding: 6px; margin-top: 10px; }
   .linkbtn:hover { background: none; color: var(--cyan); }
   .hidden { display: none !important; }
+  .mapmsg { display: flex; align-items: center; justify-content: center; height: 100%; padding: 20px; text-align: center; color: var(--muted); font-size: 14px; }
   .inapp { background: #2a1d00; border: 1.5px solid var(--amber); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; font-size: 14px; }
   .inapp b { color: var(--amber); }
   .inapp a.btn { display: block; text-align: center; margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--amber);
     color: #1a1200; font-weight: 800; text-decoration: none; font-size: 16px; }
-  .divs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .divs { display: grid; grid-template-columns: repeat(5, 1fr); grid-gap: 8px; }
+  button, .divs span { -webkit-tap-highlight-color: transparent; }
   .divs label { margin: 0; position: relative; display: block; }
-  .divs input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .divs input { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
   .divs span { display: block; text-align: center; padding: 12px 0; border: 1.5px solid var(--line); border-radius: 10px;
     background: #020e18; font-weight: 800; font-size: 15px; border-left: 5px solid var(--c); }
   .divs input:checked + span { background: var(--c); color: var(--t, #00121f); border-color: var(--b, var(--c)); }
@@ -72,11 +74,11 @@
   .coachpin { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #004579; border: 3px solid var(--cyan);
     display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; box-shadow: 0 0 8px rgba(0,0,0,.7); }
   .badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; color: #00121f; margin-right: 6px; vertical-align: 1px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chips { display: flex; flex-wrap: wrap; margin: -4px -4px 8px; }
   .chip { width: auto; margin: 0; padding: 7px 12px; font-size: 13px; font-weight: 700; border-radius: 99px;
-    background: #031320; color: var(--ink); border: 1.5px solid var(--line); display: inline-flex; align-items: center; gap: 7px; }
+    background: #031320; color: var(--ink); border: 1.5px solid var(--line); display: inline-flex; align-items: center; margin: 4px; }
   .chip:hover { background: var(--card2); }
-  .chip i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+  .chip i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; margin-right: 7px; flex: none; }
   .chip.on { border-color: var(--cyan); background: var(--card2); }
 
   /* Organizer view */
@@ -93,10 +95,10 @@
   .maphint { font-size: 13px; color: var(--muted); margin-top: 8px; }
   .key { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle; margin-right: 3px; }
   .list { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #031320; }
-  .row { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .row { display: flex; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
   .row:last-child { border-bottom: 0; }
   .row:hover { background: var(--card2); }
-  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #3a5566; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin-right: 10px; background: #3a5566; }
   .dot.stale { opacity: .4; }
   .dot.noloc { background: transparent !important; border: 2px solid #3a5566; }
   .row .who { flex: 1; min-width: 0; }
@@ -107,18 +109,23 @@
   .leaflet-tooltip.name { font-size: 11px; font-weight: 600; padding: 1px 5px; background: #00223d; color: #fff; border-color: var(--cyan); }
   .leaflet-tooltip-top.name::before { border-top-color: var(--cyan); }
 
-  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 2000; }
+  .modal { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.75); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 2000; }
   .modal .card { max-width: 420px; width: 100%; text-align: center; }
   #qrbox { display: flex; justify-content: center; margin: 12px auto; background: #fff; padding: 14px; border-radius: 10px; width: max-content; }
   #qrbox img, #qrbox canvas { width: 280px; height: 280px; }
   .qrurl { font-size: 12px; color: var(--muted); word-break: break-all; }
-  .row2 { display: flex; gap: 8px; } .row2 button { margin-top: 12px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 8px; } .row2 button { margin-top: 12px; }
 
   @media (max-width: 800px) {
     .layout { grid-template-columns: 1fr; }
     #map { height: 380px; }
     .stats { grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .stat .n { font-size: 22px; }
+  }
+  @media (max-width: 360px) {
+    header h1 { font-size: 20px; }
+    .divs span { font-size: 14px; }
+    .card { padding: 16px; }
   }
   @media print {
     body { background: #fff; color: #000; }
@@ -246,6 +253,13 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+  // Backup copy of the map library, in case the first site is slow or blocked on someone's network.
+  if (!window.L) {
+    document.write('<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">');
+    document.write('<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"><\/script>');
+  }
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 /* ================= SETTINGS — edit these two lines ================= */
@@ -483,8 +497,12 @@ async function loadPlayerMap() {
     renderPlayerMap(j.total);
   } catch (e) { $('pmapInfo').textContent = 'Could not load the map — retrying…'; }
 }
+const pShown = () => pList.filter(p => p.me || !pDiv || p.division === pDiv);
 function renderPlayerMap(total) {
-  if (!pmap && window.L) pmap = makeMap('pmap');
+  if (!pmap && window.L) {
+    pmap = makeMap('pmap');
+    pmap.on('zoomend', () => drawMarkers(pmap, pmarkers, pShown(), pmap.getZoom() >= 18 || pShown().length <= 12));
+  }
   // division chips (tap to show only that group)
   const box = $('pchips'); box.textContent = '';
   const chip = (key, text, color) => {
@@ -497,19 +515,20 @@ function renderPlayerMap(total) {
   chip('', 'All');
   Object.keys(DIVISIONS).forEach(d => chip(d, d, DIVISIONS[d]));
   chip('Coach', '★ Coaches');
-  const shown = pList.filter(p => p.me || !pDiv || p.division === pDiv);
+  const shown = pShown();
   if (pmap) {
-    drawMarkers(pmap, pmarkers, shown, true);
+    drawMarkers(pmap, pmarkers, shown, pmap.getZoom() >= 18 || shown.length <= 12);
     if (!pfitted && shown.length) { fitTo(pmap, shown); pfitted = true; }
   }
   const meOn = pList.some(p => p.me);
   if (total !== undefined) renderPlayerMap.total = total;
   $('pmapInfo').textContent = pList.length + ' on the map' + (renderPlayerMap.total !== undefined ? ' · ' + renderPlayerMap.total + ' checked in' : '') +
-    ' · updates every 30 s' + (meOn ? '' : ' · You are not on the map (tap "Share my location").');
+    ' · updates every 30 s · Tap a dot to see the name, pinch to zoom' + (meOn ? '' : ' · You are not on the map (tap "Share my location").');
 }
 function startPlayerMap() {
   $('pmapCard').classList.remove('hidden');
   if (pmap) setTimeout(() => pmap.invalidateSize(), 50);
+  if (!window.L) $('pmap').innerHTML = '<div class="mapmsg">The map could not load. Check your internet, then close and reopen this page.</div>';
   loadPlayerMap();
   clearInterval(pTimer); pTimer = setInterval(loadPlayerMap, 30000);
 }
@@ -539,7 +558,8 @@ const hasLoc = (p) => p.sharing && p.lat !== null && p.lng !== null;
 const isLive = (p) => hasLoc(p) && p.lastUpdate && Date.now() - p.lastUpdate <= LIVE_MS;
 
 function initMap() {
-  if (map || !window.L) return;
+  if (!window.L) { $('map').innerHTML = '<div class="mapmsg">The map could not load. Check your internet and reload the page.</div>'; return; }
+  if (map) return;
   map = makeMap('map');
 }
 
@@ -651,9 +671,11 @@ function drawMarkers(mapObj, store, list, showNames) {
 }
 
 function makeMap(elId) {
-  const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' });
-  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri' });
-  const m = L.map(elId, { layers: [sat] }).setView([13.62, 123.19], 13); // starts near Naga City until people show up
+  const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap contributors' });
+  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: 'Imagery © Esri' });
+  const m = L.map(elId, { layers: [sat], maxZoom: 20, zoomSnap: 0.5 }).setView([13.62, 123.19], 13); // starts near Naga City until people show up
+  // Fix the map size after the phone rotates or the address bar shows/hides.
+  window.addEventListener('orientationchange', () => setTimeout(() => m.invalidateSize(), 300));
   L.control.layers({ 'Satellite': sat, 'Street map': street }).addTo(m);
   return m;
 }
