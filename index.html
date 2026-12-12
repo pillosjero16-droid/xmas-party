@@ -64,6 +64,9 @@
     background: #020e18; font-weight: 800; font-size: 15px; border-left: 5px solid var(--c); }
   .divs input:checked + span { background: var(--c); color: var(--t, #00121f); border-color: var(--b, var(--c)); }
   .divs input:focus-visible + span { outline: 2px solid #fff; outline-offset: 2px; }
+  .coachpin-wrap { background: none; border: 0; }
+  .coachpin { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #004579; border: 3px solid var(--cyan);
+    display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; box-shadow: 0 0 8px rgba(0,0,0,.7); }
   .badge { display: inline-block; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px; color: #00121f; margin-right: 6px; vertical-align: 1px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .chip { width: auto; margin: 0; padding: 7px 12px; font-size: 13px; font-weight: 700; border-radius: 99px;
@@ -135,10 +138,21 @@
   <div class="card" id="formCard">
     <h2>Welcome, ballers! 🏀</h2>
     <form id="checkinForm" autocomplete="on">
-      <label for="name">Your name</label>
-      <input type="text" id="name" name="name" maxlength="60" placeholder="e.g. Juan Dela Cruz" required autocomplete="name">
-      <label>Your division</label>
-      <div class="divs" role="radiogroup" aria-label="Division" id="divs"></div>
+      <label>I am a</label>
+      <div class="divs" role="radiogroup" aria-label="Role" style="grid-template-columns:1fr 1fr">
+        <label style="--c:#5eedf1"><input type="radio" name="role" value="player" checked><span>🏀 Player</span></label>
+        <label style="--c:#ffffff;--t:#004579"><input type="radio" name="role" value="coach"><span>📋 Coach</span></label>
+      </div>
+      <div id="playerFields">
+        <label for="name">Your name</label>
+        <input type="text" id="name" name="name" maxlength="60" placeholder="e.g. Juan Dela Cruz" autocomplete="name">
+        <label>Your division</label>
+        <div class="divs" role="radiogroup" aria-label="Division" id="divs"></div>
+      </div>
+      <div id="coachFields" class="hidden">
+        <label>Which coach are you?</label>
+        <div class="divs" role="radiogroup" aria-label="Coach" id="coachpick" style="grid-template-columns:1fr"></div>
+      </div>
       <label class="check"><input type="checkbox" id="shareLoc" checked> Share my location with the organizers</label>
       <p class="note">This is only for today's party, so the organizers can see who is where on the farm. Your phone will ask for permission. You can stop sharing anytime.</p>
       <button type="submit" id="checkinBtn">Check in</button>
@@ -191,7 +205,7 @@
       <div class="layout">
         <div>
           <div id="map"></div>
-          <div class="maphint">Dot color = division (tap a division above to show only that group) · Faded dot = location older than 10 min · Tap a name in the list to find them.</div>
+          <div class="maphint">Dot color = division · ★ = coach · Tap a button above to show only that group · Faded dot = location older than 10 min · Tap a name in the list to find them.</div>
         </div>
         <div class="list" id="list"><div class="empty">No one has checked in yet.</div></div>
       </div>
@@ -221,9 +235,12 @@ const EVENT_NAME = 'Christmas Party at the Farm';
 
 const DIVISIONS = { '16U': '#ff5c8a', '17U': '#ffd23f', '18U': '#5eedf1', '21U': '#000000', '25U': '#b98cff' };
 const NO_DIV = '#8db4c6';
-const divColor = (d) => DIVISIONS[d] || NO_DIV;
+const COACHES = ['Jimmy Moreno', 'Ruen Azur', 'Jb Villamora'];
+const isCoach = (d) => d === 'Coach';
+const divColor = (d) => isCoach(d) ? '#ffffff' : (DIVISIONS[d] || NO_DIV);
 const isBlack = (d) => divColor(d) === '#000000';
-const divText = (d) => isBlack(d) ? '#ffffff' : '#00121f';
+const divText = (d) => isBlack(d) ? '#ffffff' : isCoach(d) ? '#004579' : '#00121f';
+const divLabel = (d) => isCoach(d) ? '★ COACH' : d;
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -241,6 +258,21 @@ Object.keys(DIVISIONS).forEach(d => {
   const s = document.createElement('span'); s.textContent = d;
   l.append(i, s); $('divs').appendChild(l);
 });
+COACHES.forEach(c => {
+  const l = document.createElement('label'); l.style.setProperty('--c', '#ffffff'); l.style.setProperty('--t', '#004579');
+  const i = document.createElement('input'); i.type = 'radio'; i.name = 'coach'; i.value = c;
+  const s = document.createElement('span'); s.textContent = 'Coach ' + c;
+  l.append(i, s); $('coachpick').appendChild(l);
+});
+const pickedRole = () => { const r = document.querySelector('input[name=role]:checked'); return r ? r.value : 'player'; };
+const pickedCoach = () => { const r = document.querySelector('input[name=coach]:checked'); return r ? r.value : ''; };
+function syncRole() {
+  const coach = pickedRole() === 'coach';
+  $('playerFields').classList.toggle('hidden', coach);
+  $('coachFields').classList.toggle('hidden', !coach);
+  $('formMsg').textContent = '';
+}
+document.querySelectorAll('input[name=role]').forEach(r => r.addEventListener('change', syncRole));
 const pickedDivision = () => { const r = document.querySelector('input[name=division]:checked'); return r ? r.value : ''; };
 const configured = API_URL.startsWith('https://');
 
@@ -324,11 +356,11 @@ function showDone() {
   const me = store.get('xmas_me');
   $('formCard').classList.add('hidden');
   $('doneCard').classList.remove('hidden');
-  $('doneName').textContent = me.name;
-  $('doneDiv').textContent = me.division || '';
+  $('doneName').textContent = (isCoach(me.division) ? 'Coach ' : '') + me.name;
+  $('doneDiv').textContent = me.division ? divLabel(me.division) : '';
   $('doneDiv').style.background = divColor(me.division);
   $('doneDiv').style.color = divText(me.division);
-  $('doneDiv').style.boxShadow = isBlack(me.division) ? 'inset 0 0 0 1px #fff' : 'none';
+  $('doneDiv').style.boxShadow = isBlack(me.division) ? 'inset 0 0 0 1px #fff' : isCoach(me.division) ? 'inset 0 0 0 2px #5eedf1' : 'none';
   $('doneDiv').classList.toggle('hidden', !me.division);
   const pill = $('locPill');
   pill.textContent = me.sharing ? 'Location: sharing 📍' : 'Location: off';
@@ -349,10 +381,16 @@ $('checkinForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = $('formMsg'); msg.className = 'msg';
   if (!configured) { msg.className = 'msg err'; msg.textContent = 'The app is not connected yet (API_URL is missing).'; return; }
-  const name = $('name').value.trim();
-  if (!name) return;
-  const division = pickedDivision();
-  if (!division) { msg.className = 'msg err'; msg.textContent = 'Please choose your division (16U, 17U, 18U, 21U or 25U).'; return; }
+  let name, division;
+  if (pickedRole() === 'coach') {
+    name = pickedCoach(); division = 'Coach';
+    if (!name) { msg.className = 'msg err'; msg.textContent = 'Please tap your name.'; return; }
+  } else {
+    name = $('name').value.trim();
+    if (!name) { msg.className = 'msg err'; msg.textContent = 'Please enter your name.'; $('name').focus(); return; }
+    division = pickedDivision();
+    if (!division) { msg.className = 'msg err'; msg.textContent = 'Please choose your division (16U, 17U, 18U, 21U or 25U).'; return; }
+  }
   const btn = $('checkinBtn'); btn.disabled = true;
   const prev = store.get('xmas_me');
   const deviceId = (prev && prev.deviceId) || newDeviceId();
@@ -401,7 +439,8 @@ $('anotherBtn').addEventListener('click', () => {
   stopWatching();
   store.del('xmas_me'); lastSent = null;
   $('name').value = ''; $('shareLoc').checked = true;
-  document.querySelectorAll('input[name=division]').forEach(r => { r.checked = false; });
+  document.querySelectorAll('input[name=division], input[name=coach]').forEach(r => { r.checked = false; });
+  document.querySelector('input[name=role][value=player]').checked = true; syncRole();
   showForm(); $('name').focus();
 });
 
@@ -468,16 +507,17 @@ function render() {
   };
   mkChip('', 'All · ' + people.length);
   Object.keys(DIVISIONS).forEach(d => mkChip(d, d + ' · ' + people.filter(p => p.division === d).length, DIVISIONS[d]));
-  const noDiv = people.filter(p => !DIVISIONS[p.division]).length;
+  mkChip('Coach', '★ Coaches · ' + people.filter(p => isCoach(p.division)).length);
+  const noDiv = people.filter(p => !DIVISIONS[p.division] && !isCoach(p.division)).length;
   if (noDiv) mkChip('none', 'No division · ' + noDiv, NO_DIV);
-  const inFilter = (p) => !divFilter || (divFilter === 'none' ? !DIVISIONS[p.division] : p.division === divFilter);
+  const inFilter = (p) => !divFilter || (divFilter === 'none' ? (!DIVISIONS[p.division] && !isCoach(p.division)) : p.division === divFilter);
 
   // List (newest check-in first)
   const list = $('list');
   const shown = people
     .filter(inFilter)
     .filter(p => !q || p.name.toLowerCase().includes(q))
-    .sort((a, b) => (b.checkedIn || 0) - (a.checkedIn || 0));
+    .sort((a, b) => (isCoach(b.division) - isCoach(a.division)) || ((b.checkedIn || 0) - (a.checkedIn || 0)));
   list.textContent = '';
   if (!shown.length) {
     const d = document.createElement('div'); d.className = 'empty';
@@ -492,7 +532,7 @@ function render() {
     if (isBlack(p.division)) dot.style.boxShadow = '0 0 0 1.5px #fff';
     const who = document.createElement('div'); who.className = 'who';
     const nm = document.createElement('div'); nm.className = 'nm';
-    if (p.division) { const bd = document.createElement('span'); bd.className = 'badge'; bd.style.background = divColor(p.division); bd.style.color = divText(p.division); if (isBlack(p.division)) bd.style.boxShadow = 'inset 0 0 0 1px #fff'; bd.textContent = p.division; nm.appendChild(bd); }
+    if (p.division) { const bd = document.createElement('span'); bd.className = 'badge'; bd.style.background = divColor(p.division); bd.style.color = divText(p.division); if (isBlack(p.division)) bd.style.boxShadow = 'inset 0 0 0 1px #fff'; if (isCoach(p.division)) bd.style.boxShadow = 'inset 0 0 0 1.5px #5eedf1'; bd.textContent = divLabel(p.division); nm.appendChild(bd); }
     nm.appendChild(document.createTextNode(p.name));
     const sub = document.createElement('div'); sub.className = 'sub';
     sub.textContent = ['in at ' + clock(p.checkedIn),
@@ -510,17 +550,23 @@ function render() {
     const k = keyOf(p); seen[k] = true;
     const color = divColor(p.division);
     const live = isLive(p);
-    const label = (p.division ? esc(p.division) + ' · ' : '') + esc(p.name);
+    const coach = isCoach(p.division);
+    const label = coach ? '★ Coach ' + esc(p.name) : (p.division ? esc(p.division) + ' · ' : '') + esc(p.name);
     const popup = '<b>' + esc(p.name) + '</b>' + (p.division ? ' (' + esc(p.division) + ')' : '') +
       '<br>Updated ' + esc(ago(p.lastUpdate)) + (p.acc ? ' · ±' + Math.round(p.acc) + ' m' : '') +
       '<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '">Directions</a>';
     let m = markers[k];
+    if (m && m._coach !== coach) { map.removeLayer(m); m = null; }
     if (!m) {
-      m = L.circleMarker([p.lat, p.lng], { radius: 9, weight: 2 }).addTo(map);
-      markers[k] = m;
+      m = coach
+        ? L.marker([p.lat, p.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: 'coachpin-wrap', html: '<div class="coachpin">★</div>', iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14] }) })
+        : L.circleMarker([p.lat, p.lng], { radius: 9, weight: 2 });
+      m._coach = coach; m.addTo(map); markers[k] = m;
     }
-    m.setLatLng([p.lat, p.lng]).setStyle({ fillColor: color, fillOpacity: live ? 1 : 0.4, color: isBlack(p.division) ? '#ffffff' : (live ? '#00121f' : '#55707f'), weight: isBlack(p.division) ? 2.5 : 2, dashArray: live ? null : '3 3' });
-    m.unbindTooltip().bindTooltip(label, { permanent: showNames, direction: 'top', offset: [0, -8], className: 'name' });
+    m.setLatLng([p.lat, p.lng]);
+    if (coach) m.setOpacity(live ? 1 : 0.5);
+    else m.setStyle({ fillColor: color, fillOpacity: live ? 1 : 0.4, color: isBlack(p.division) ? '#ffffff' : (live ? '#00121f' : '#55707f'), weight: isBlack(p.division) ? 2.5 : 2, dashArray: live ? null : '3 3' });
+    m.unbindTooltip().bindTooltip(label, { permanent: showNames, direction: 'top', offset: [0, coach ? -14 : -8], className: 'name' });
     if (m.getPopup()) m.setPopupContent(popup); else m.bindPopup(popup);
   });
   Object.keys(markers).forEach(k => { if (!seen[k]) { map.removeLayer(markers[k]); delete markers[k]; } });
