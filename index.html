@@ -57,6 +57,10 @@
   .linkbtn { background: none; color: var(--muted); text-decoration: underline; font-weight: 500; font-size: 13px; padding: 6px; margin-top: 10px; }
   .linkbtn:hover { background: none; color: var(--cyan); }
   .hidden { display: none !important; }
+  .inapp { background: #2a1d00; border: 1.5px solid var(--amber); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; font-size: 14px; }
+  .inapp b { color: var(--amber); }
+  .inapp a.btn { display: block; text-align: center; margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--amber);
+    color: #1a1200; font-weight: 800; text-decoration: none; font-size: 16px; }
   .divs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .divs label { margin: 0; position: relative; display: block; }
   .divs input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
@@ -135,6 +139,11 @@
 
 <!-- ============ PLAYER VIEW ============ -->
 <main id="playerView" class="hidden">
+  <div class="inapp hidden" id="inapp">
+    <b>⚠️ You opened this inside <span id="inappName">an app</span>.</b><br>
+    Location may not work here. <span id="inappHow"></span>
+    <a class="btn hidden" id="openChrome" href="#">Open in Chrome</a>
+  </div>
   <div class="card" id="formCard">
     <h2>Welcome, ballers! 🏀</h2>
     <form id="checkinForm" autocomplete="on">
@@ -154,7 +163,7 @@
         <div class="divs" role="radiogroup" aria-label="Coach" id="coachpick" style="grid-template-columns:1fr"></div>
       </div>
       <label class="check"><input type="checkbox" id="shareLoc" checked> Share my location with the organizers</label>
-      <p class="note">This is only for today's party, so the organizers can see who is where on the farm. Your phone will ask for permission. You can stop sharing anytime.</p>
+      <p class="note">For today's party only. Everyone who checked in (players, coaches and organizers) can see you on the party map. Your phone will ask for permission. You can stop sharing anytime.</p>
       <button type="submit" id="checkinBtn">Check in</button>
       <div class="msg" id="formMsg" role="status"></div>
     </form>
@@ -170,6 +179,17 @@
     <button type="button" class="secondary" id="stopBtn">Stop sharing my location</button>
     <div class="msg" id="doneMsg" role="status"></div>
     <button type="button" class="linkbtn" id="anotherBtn">Check in another person on this phone</button>
+  </div>
+
+  <div class="card hidden" id="pmapCard">
+    <h2>🗺️ Party map</h2>
+    <div class="chips" id="pchips" style="margin-bottom:8px"></div>
+    <div id="pmap" style="height:380px;border-radius:10px;background:#021422;border:1px solid var(--line)"></div>
+    <div class="row2">
+      <button type="button" class="secondary" id="pFindMe">📍 Find me</button>
+      <button type="button" class="secondary" id="pFitAll">Show everyone</button>
+    </div>
+    <p class="maphint" id="pmapInfo">Loading…</p>
   </div>
 </main>
 
@@ -305,9 +325,10 @@ function getPosition(timeout = 15000) {
     if (!('geolocation' in navigator)) return resolve({ error: 'Your browser cannot share location.' });
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
-      (err) => resolve({ error: err.code === 1
+      (err) => resolve({ error: IN_APP ? 'Location does not work inside ' + IN_APP + '. Open this page in your browser (see the yellow box above).' : err.code === 1
         ? 'Location permission was blocked. You can allow it in your browser settings.'
-        : 'Could not get your location right now.' }),
+        : (IN_APP ? 'Location does not work inside ' + IN_APP + '. Open this page in your browser (see the yellow box above).'
+                  : 'Could not get your location. Turn on Location/GPS on your phone, then tap the button again.') }),
       { enableHighAccuracy: true, timeout, maximumAge: 30000 }
     );
   });
@@ -353,9 +374,11 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 function showDone() {
+  if (typeof updateInAppBanner === 'function' && IN_APP) setTimeout(updateInAppBanner, 0);
   const me = store.get('xmas_me');
   $('formCard').classList.add('hidden');
   $('doneCard').classList.remove('hidden');
+  startPlayerMap();
   $('doneName').textContent = (isCoach(me.division) ? 'Coach ' : '') + me.name;
   $('doneDiv').textContent = me.division ? divLabel(me.division) : '';
   $('doneDiv').style.background = divColor(me.division);
@@ -372,6 +395,7 @@ function showDone() {
 }
 
 function showForm() {
+  stopPlayerMap();
   $('doneCard').classList.add('hidden');
   $('formCard').classList.remove('hidden');
   $('formMsg').textContent = '';
@@ -422,6 +446,7 @@ $('shareNowBtn').addEventListener('click', async () => {
   me.sharing = true; store.set('xmas_me', me);
   await sendLocation(pos, true);
   m.textContent = 'Location updated ✔';
+  setTimeout(loadPlayerMap, 1500);
   showDone();
 });
 
@@ -432,6 +457,7 @@ $('stopBtn').addEventListener('click', async () => {
   m.className = 'msg'; m.textContent = 'Stopping…';
   const res = await apiPost({ action: 'stop', deviceId: me.deviceId });
   m.textContent = res.ok ? 'Location sharing stopped and removed from the map.' : (res.error || 'Could not reach the server.');
+  setTimeout(loadPlayerMap, 1000);
   showDone();
 });
 
@@ -443,6 +469,58 @@ $('anotherBtn').addEventListener('click', () => {
   document.querySelector('input[name=role][value=player]').checked = true; syncRole();
   showForm(); $('name').focus();
 });
+
+/* ======================= PLAYER MAP ======================= */
+let pmap = null, pmarkers = {}, pfitted = false, pTimer = null, pList = [], pDiv = '';
+async function loadPlayerMap() {
+  const me = store.get('xmas_me');
+  if (!me || !configured || document.visibilityState === 'hidden' || $('doneCard').classList.contains('hidden')) return;
+  try {
+    const r = await fetch(API_URL + '?action=map&d=' + encodeURIComponent(me.deviceId) + '&t=' + Date.now());
+    const j = await r.json();
+    if (!j.ok) { $('pmapInfo').textContent = j.error || 'Map not available.'; return; }
+    pList = (j.people || []).filter(p => p.lat !== null && p.lng !== null);
+    renderPlayerMap(j.total);
+  } catch (e) { $('pmapInfo').textContent = 'Could not load the map — retrying…'; }
+}
+function renderPlayerMap(total) {
+  if (!pmap && window.L) pmap = makeMap('pmap');
+  // division chips (tap to show only that group)
+  const box = $('pchips'); box.textContent = '';
+  const chip = (key, text, color) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (pDiv === key ? ' on' : '');
+    if (color) { const i = document.createElement('i'); i.style.background = color; if (color === '#000000') i.style.boxShadow = '0 0 0 1.5px #fff'; b.appendChild(i); }
+    b.appendChild(document.createTextNode(text));
+    b.addEventListener('click', () => { pDiv = pDiv === key ? '' : key; renderPlayerMap(); });
+    box.appendChild(b);
+  };
+  chip('', 'All');
+  Object.keys(DIVISIONS).forEach(d => chip(d, d, DIVISIONS[d]));
+  chip('Coach', '★ Coaches');
+  const shown = pList.filter(p => p.me || !pDiv || p.division === pDiv);
+  if (pmap) {
+    drawMarkers(pmap, pmarkers, shown, true);
+    if (!pfitted && shown.length) { fitTo(pmap, shown); pfitted = true; }
+  }
+  const meOn = pList.some(p => p.me);
+  if (total !== undefined) renderPlayerMap.total = total;
+  $('pmapInfo').textContent = pList.length + ' on the map' + (renderPlayerMap.total !== undefined ? ' · ' + renderPlayerMap.total + ' checked in' : '') +
+    ' · updates every 30 s' + (meOn ? '' : ' · You are not on the map (tap "Share my location").');
+}
+function startPlayerMap() {
+  $('pmapCard').classList.remove('hidden');
+  if (pmap) setTimeout(() => pmap.invalidateSize(), 50);
+  loadPlayerMap();
+  clearInterval(pTimer); pTimer = setInterval(loadPlayerMap, 30000);
+}
+function stopPlayerMap() { $('pmapCard').classList.add('hidden'); clearInterval(pTimer); }
+$('pFindMe').addEventListener('click', () => {
+  const me = pList.find(p => p.me);
+  if (me && pmap) { pmap.setView([me.lat, me.lng], 19); const m = pmarkers[keyOf(me)]; if (m) m.openPopup(); }
+  else { $('pmapInfo').textContent = 'You are not on the map yet. Tap "Share my location" above.'; }
+});
+$('pFitAll').addEventListener('click', () => fitTo(pmap, pList.filter(p => p.me || !pDiv || p.division === pDiv)));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadPlayerMap(); });
 
 /* ======================= ORGANIZER ======================= */
 let map = null, markers = {}, people = [], fitted = false, pinValue = '', divFilter = '';
@@ -462,14 +540,7 @@ const isLive = (p) => hasLoc(p) && p.lastUpdate && Date.now() - p.lastUpdate <= 
 
 function initMap() {
   if (map || !window.L) return;
-  const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '© OpenStreetMap contributors'
-  });
-  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    maxZoom: 19, attribution: 'Imagery © Esri'
-  });
-  map = L.map('map', { layers: [sat] }).setView([13.62, 123.19], 13); // starts near Naga City until people check in
-  L.control.layers({ 'Satellite': sat, 'Street map': street }).addTo(map);
+  map = makeMap('map');
 }
 
 async function loadPeople() {
@@ -544,33 +615,54 @@ function render() {
 
   // Map markers
   if (!map) return;
+  drawMarkers(map, markers, people.filter(hasLoc).filter(inFilter), $('showNames').checked);
+  if (!fitted && Object.keys(markers).length) { fitAll(); fitted = true; }
+}
+
+function drawMarkers(mapObj, store, list, showNames) {
   const seen = {};
-  const showNames = $('showNames').checked;
-  people.filter(hasLoc).filter(inFilter).forEach(p => {
+  list.forEach(p => {
     const k = keyOf(p); seen[k] = true;
     const color = divColor(p.division);
     const live = isLive(p);
     const coach = isCoach(p.division);
-    const label = coach ? '★ Coach ' + esc(p.name) : (p.division ? esc(p.division) + ' · ' : '') + esc(p.name);
+    const label = (p.me ? 'YOU · ' : '') + (coach ? '★ Coach ' + esc(p.name) : (p.division ? esc(p.division) + ' · ' : '') + esc(p.name));
     const popup = '<b>' + esc(p.name) + '</b>' + (p.division ? ' (' + esc(p.division) + ')' : '') +
       '<br>Updated ' + esc(ago(p.lastUpdate)) + (p.acc ? ' · ±' + Math.round(p.acc) + ' m' : '') +
       '<br><a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '">Directions</a>';
-    let m = markers[k];
-    if (m && m._coach !== coach) { map.removeLayer(m); m = null; }
+    let m = store[k];
+    if (m && m._coach !== coach) { mapObj.removeLayer(m); m = null; }
     if (!m) {
       m = coach
         ? L.marker([p.lat, p.lng], { zIndexOffset: 1000, icon: L.divIcon({ className: 'coachpin-wrap', html: '<div class="coachpin">★</div>', iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -14] }) })
         : L.circleMarker([p.lat, p.lng], { radius: 9, weight: 2 });
-      m._coach = coach; m.addTo(map); markers[k] = m;
+      m._coach = coach; m.addTo(mapObj); store[k] = m;
     }
     m.setLatLng([p.lat, p.lng]);
     if (coach) m.setOpacity(live ? 1 : 0.5);
-    else m.setStyle({ fillColor: color, fillOpacity: live ? 1 : 0.4, color: isBlack(p.division) ? '#ffffff' : (live ? '#00121f' : '#55707f'), weight: isBlack(p.division) ? 2.5 : 2, dashArray: live ? null : '3 3' });
-    m.unbindTooltip().bindTooltip(label, { permanent: showNames, direction: 'top', offset: [0, coach ? -14 : -8], className: 'name' });
+    else m.setStyle({ fillColor: color, fillOpacity: live ? 1 : 0.4, radius: p.me ? 12 : 9,
+      color: p.me ? '#ffffff' : isBlack(p.division) ? '#ffffff' : (live ? '#00121f' : '#55707f'),
+      weight: p.me ? 4 : isBlack(p.division) ? 2.5 : 2, dashArray: live ? null : '3 3' });
+    if (p.me && m.bringToFront) m.bringToFront();
+    m.unbindTooltip().bindTooltip(label, { permanent: showNames || !!p.me, direction: 'top', offset: [0, coach ? -14 : -8], className: 'name' });
     if (m.getPopup()) m.setPopupContent(popup); else m.bindPopup(popup);
   });
-  Object.keys(markers).forEach(k => { if (!seen[k]) { map.removeLayer(markers[k]); delete markers[k]; } });
-  if (!fitted && Object.keys(markers).length) { fitAll(); fitted = true; }
+  Object.keys(store).forEach(k => { if (!seen[k]) { mapObj.removeLayer(store[k]); delete store[k]; } });
+}
+
+function makeMap(elId) {
+  const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' });
+  const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri' });
+  const m = L.map(elId, { layers: [sat] }).setView([13.62, 123.19], 13); // starts near Naga City until people show up
+  L.control.layers({ 'Satellite': sat, 'Street map': street }).addTo(m);
+  return m;
+}
+
+function fitTo(mapObj, list) {
+  const pts = list.map(p => [p.lat, p.lng]);
+  if (!mapObj || !pts.length) return;
+  if (pts.length === 1) mapObj.setView(pts[0], 18);
+  else mapObj.fitBounds(pts, { padding: [40, 40], maxZoom: 19 });
 }
 
 function fitAll() {
@@ -629,6 +721,42 @@ $('qrBtn').addEventListener('click', showQr);
 $('csvBtn').addEventListener('click', downloadCsv);
 $('qrClose').addEventListener('click', () => $('qrModal').classList.add('hidden'));
 
+/* ======================= IN-APP BROWSERS ======================= */
+// Messenger / Facebook / Instagram etc. open links in their own browser, which often blocks location.
+const UA = navigator.userAgent || '';
+const IN_APP = /FBAN|FBAV|FB_IAB|FB4A|FBIOS|MESSENGER/i.test(UA) ? 'Messenger/Facebook'
+  : /Instagram/i.test(UA) ? 'Instagram' : /\bLine\//i.test(UA) ? 'LINE'
+  : /TikTok|musical_ly|BytedanceWebview/i.test(UA) ? 'TikTok' : /Twitter/i.test(UA) ? 'X/Twitter' : '';
+const IS_ANDROID = /Android/i.test(UA);
+
+function updateInAppBanner() {
+  if (!IN_APP) return;
+  $('inapp').classList.remove('hidden');
+  $('inappName').textContent = IN_APP;
+  if (IS_ANDROID) {
+    // Carry the check-in over so the player is not registered twice.
+    const me = store.get('xmas_me');
+    const q = me ? '?d=' + encodeURIComponent(me.deviceId) + '&n=' + encodeURIComponent(me.name) + '&v=' + encodeURIComponent(me.division || '') : '';
+    const target = location.host + location.pathname + q;
+    $('openChrome').href = 'intent://' + target + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' +
+      encodeURIComponent('https://' + target) + ';end';
+    $('openChrome').classList.remove('hidden');
+    $('inappHow').textContent = 'Tap the button below, or tap ••• at the top right → "Open in Chrome" / "Open in browser".';
+  } else {
+    $('inappHow').textContent = 'Tap ••• (or the share icon) at the top right → "Open in Safari" / "Open in external browser".';
+  }
+}
+
+// Arrived from the "Open in Chrome" button: continue the same check-in.
+(function adoptCheckin() {
+  const sp = new URLSearchParams(location.search);
+  const d = (sp.get('d') || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  if (d && sp.get('n')) {
+    store.set('xmas_me', { deviceId: d, name: sp.get('n').slice(0, 60), division: (sp.get('v') || '').slice(0, 10), sharing: false });
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  }
+})();
+
 /* ======================= START ======================= */
 const isAdmin = /(^|[?&#])admin\b/.test(location.search + location.hash);
 if (isAdmin) {
@@ -639,6 +767,7 @@ if (isAdmin) {
 } else {
   $('playerView').classList.remove('hidden');
   if (store.get('xmas_me')) showDone(); else showForm();
+  updateInAppBanner();
   if (!configured) { $('formMsg').className = 'msg err'; $('formMsg').textContent = 'Setup needed: paste your Apps Script URL into API_URL.'; }
 }
 </script>
